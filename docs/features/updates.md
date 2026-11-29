@@ -28,8 +28,8 @@ Both are signed with the Apple Development identity; the Keychain items are shar
 - `tauri-plugin-updater`, configured in `src-tauri/tauri.conf.json` → `plugins.updater`: endpoint `https://github.com/cybertigro/mac-social-preview/releases/latest/download/latest.json` and the update public key.
 - Check: `update_check` (Rust) reads `latest.json`; a newer version is kept in `PendingUpdate` and returned as `{version, notes}`.
   - Automatically 3 s after launch when Settings → General → "Check automatically after launch" is on (`X.autoUpdate`, default on); quiet: errors and "up to date" show nothing.
-  - By hand: Settings → General → "Check for updates"; the note under it says Checking… / You have the latest version / Version x is available / Could not check: …
-- Found: the green "Update to x" button appears at the right of the top bar, and "Update to x" next to "Check for updates".
+  - By hand: Settings → General → "Check for updates"; the status just left of the button says Checking… / You have the latest version / Version x is available / Could not check: … (cut with …, full text on hover)
+- Found: the green "Update to x" button appears at the right of the top bar, and in Settings → General a green "Update to x" takes the place of "Check for updates".
 - Install only on a click of either: `update_install` downloads (progress in the bottom toast, `update-progress` events), replaces the installed app and restarts it. A failure shows "Update failed" and the reason in General.
 - Versions are compared by `version` in `tauri.conf.json` (semver), not by the build number.
 - A self-test never checks: the updater plugin is off and `update_check` refuses.

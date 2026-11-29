@@ -162,12 +162,10 @@
         </div>
         <div class="sec dlg">
           <div class="ph">Version</div>
-          <div class="prow wide about"><span class="pl">Version</span><div class="vrow"><span class="v" id="appVersion">—</span><button class="btn" id="updCheck">Check for updates</button></div></div>
+          <div class="prow wide about"><span class="pl">Version</span><div class="vrow"><span class="v" id="appVersion">—</span><span class="vst" id="updNote" aria-live="polite"></span><button class="btn" id="updCheck">Check for updates</button><button class="btn green" id="updGo" hidden></button></div></div>
           <div class="prow wide about"><span class="pl">Build</span><span class="v" id="appBuild">—</span></div>
           <div id="updRows">
             <div class="prow tog"><span class="pl">Check automatically after launch</span><label class="switch"><input type="checkbox" data-s="x" data-k="autoUpdate" aria-label="Check for updates automatically after launch"><span aria-hidden="true"></span></label></div>
-            <p class="note after" id="updNote" aria-live="polite"></p>
-            <div class="btns end"><button class="btn blue" id="updGo" hidden></button></div>
           </div>
           <p class="note after" id="devNote" hidden>Dev build: it does not update itself. Updates come to the Social Previews app installed from releases.</p>
         </div>

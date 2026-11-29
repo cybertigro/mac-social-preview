@@ -1162,8 +1162,10 @@ const UPD={info:null,busy:false};
 function updUI(msg){
   const v=UPD.info&&UPD.info.version;
   $('#updBtn').hidden=!v||UPD.busy;$('#updBtn').textContent=v?`Update to ${v}`:'';
-  $('#updGo').hidden=!v;$('#updGo').textContent=v?`Update to ${v}`:'';$('#updGo').disabled=UPD.busy;$('#updCheck').disabled=UPD.busy;
-  if(msg!==undefined)$('#updNote').textContent=msg;
+  // a found update takes the place of Check for updates, as a green Update to x
+  $('#updGo').hidden=!v;$('#updGo').textContent=v?`Update to ${v}`:'';$('#updGo').disabled=UPD.busy;
+  $('#updCheck').hidden=!!v||$('#devNote').hidden===false;$('#updCheck').disabled=UPD.busy;
+  if(msg!==undefined){$('#updNote').textContent=msg;$('#updNote').title=msg}
 }
 async function updCheck(quiet){
   if(!window.__native||UPD.busy)return;UPD.busy=true;updUI(quiet?undefined:'Checking…');
