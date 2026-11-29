@@ -17,7 +17,7 @@ const DEF={title:'How we grew 3× in a year and what came of it',sub:'blog.examp
 const STYLE=['font','weight','subWeight','color','colorO','subColorO','size','subFont','subSize','subColor','pos','align','subAlign','gap','padT','padR','padB','padL','dim','shadow','lh','ls','subLh','subLs'];
 const OVK=['title','size','subSize','pos','align','subAlign','gap','padT','padR','padB','padL','dim','shadow'];
 const PADS=[['padT','Top','T'],['padR','Right','R'],['padB','Bottom','B'],['padL','Left','L']];
-const XDEF={fmt:'jpg',q:0.92,folder:'',folderPicked:false,theme:'auto',scale:'1',sw:320,lw:220,aw:324,aiModel:'',aiShape:'square',left:false,gfonts:[],dfont:'Inter',dweight:'800',dsubFont:'Inter',dsubWeight:'600',dlh:1.1,dls:0,dsubLh:1.3,dsubLs:0,autoUpdate:true,hideHints:false,dsize:1,dsubSize:1,order:[...new Set(F.map(f=>f.net))]};
+const XDEF={fmt:'jpg',q:0.92,folder:'',folderPicked:false,theme:'auto',scale:'1',sw:320,lw:220,aw:324,aiModel:'',aiShape:'square',left:false,gfonts:[],dfont:'Inter',dweight:'800',dsubFont:'Inter',dsubWeight:'600',dlh:1.1,dls:0,dsubLh:1.3,dsubLs:0,autoUpdate:true,hideHints:false,closedSecs:[],dsize:1,dsubSize:1,order:[...new Set(F.map(f=>f.net))]};
 const $=s=>document.querySelector(s);
 const side=$('#side'),vp=$('#vp'),world=$('#world');
 let G={...DEF},X={...XDEF},img=null,imgURL='',imgSig='',anim=null,sel=null,sels=[],downloads=null,desk=null;
@@ -550,6 +550,7 @@ function loadSettings(){
   if(o.G&&o.G.subAlign===undefined&&typeof o.G.align==='string')G.subAlign=o.G.align;
   if(o.X)for(const k in XDEF)if(typeof o.X[k]===typeof XDEF[k])X[k]=o.X[k];
   if(!Array.isArray(X.gfonts))X.gfonts=[];X.gfonts=X.gfonts.filter(n=>typeof n==='string'&&/^[A-Za-z0-9 ]{2,60}$/.test(n));
+  if(!Array.isArray(X.closedSecs))X.closedSecs=[];X.closedSecs=X.closedSecs.filter(n=>typeof n==='string');
   if(!Array.isArray(X.order))X.order=[...XDEF.order];X.order=X.order.filter(n=>typeof n==='string');
   const byId=c=>Array.isArray(o.cards)?o.cards.find(s=>s&&(s.id===c.id||ALIAS[s.id]===c.id)):null;
   cards.forEach(c=>{const s=byId(c);if(s&&s.hidden===true)c.hidden=true;if(s&&s.exp&&typeof s.exp==='object')EXK.forEach(k=>{if(typeof s.exp[k]===typeof XDEF[k])c.exp[k]=s.exp[k]});if(s&&s.ov&&typeof s.ov==='object'){OVK.forEach(k=>{if(typeof s.ov[k]===typeof DEF[k])c.ov[k]=s.ov[k]});if(typeof s.ov.pad==='number')PADS.forEach(([k])=>{if(c.ov[k]===undefined)c.ov[k]=s.ov.pad});if(s.ov.subAlign===undefined&&typeof s.ov.align==='string')c.ov.subAlign=s.ov.align}});
@@ -1175,6 +1176,17 @@ async function updInstall(){
   catch(e){UPD.busy=false;doneHide();updUI('Update failed: '+String(e).slice(0,80));toast('Update failed')}
 }
 if(window.__native)__native.listen('update-progress',e=>{const [got,total]=e.payload;if(UPD.info&&total)dtShow('busy',`Updating to ${UPD.info.version}… ${Math.round(got/total*100)}%`)});
+// sidebar sections fold: the header title is a button (no icon; it fades on hover) that hides the rest of its section; which ones are
+// folded is kept in X.closedSecs by title, so both Export settings sections (global, frame) fold together
+const foldSecs=[...document.querySelectorAll('#side .sec>.ph:first-child')].map(ph=>{
+  const t=ph.firstChild,name=t.textContent.trim(),b=document.createElement('button');
+  b.type='button';b.className='phb';b.append(name);t.replaceWith(b);
+  const sec=ph.parentNode;sec.dataset.sec=name.toLowerCase();
+  b.onclick=()=>{const k=sec.dataset.sec,on=X.closedSecs.includes(k);X.closedSecs=on?X.closedSecs.filter(x=>x!==k):[...X.closedSecs,k];applySecs();saveSoon();if(on)fitLabels()};
+  return {sec,b};
+});
+function applySecs(){foldSecs.forEach(({sec,b})=>{const c=X.closedSecs.includes(sec.dataset.sec);sec.classList.toggle('closed',c);b.setAttribute('aria-expanded',String(!c));b.title=c?'Show section':'Hide section'})}
+applySecs();
 new ResizeObserver(()=>fitLabels()).observe($('#side'));document.fonts.ready.then(fitLabels);
 $('#updCheck').onclick=()=>updCheck(false);$('#updGo').onclick=updInstall;$('#updBtn').onclick=updInstall;
 // the dev build (Social Previews Dev) never updates: no update controls, no check

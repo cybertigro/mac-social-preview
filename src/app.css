@@ -76,11 +76,22 @@ body.resizing,body.resizing *{cursor:col-resize!important;user-select:none}
 .left{border-right:1px solid var(--line)}
 .right{border-left:1px solid var(--line);padding-bottom:24px}
 /* the export button stays pinned to the bottom of the sidebar on its own backing */
-.xfoot{position:sticky;bottom:-24px;z-index:3;margin:16px 0 -24px;padding:12px;background:var(--panel);border-top:1px solid var(--line)}
+.xfoot{position:sticky;bottom:-24px;z-index:3;margin:0 0 -24px;padding:12px;background:var(--panel);border-top:1px solid var(--line)}
 .ph{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:12px 12px 6px;font-weight:600;font-size:12px}
 .ph .r{display:flex;gap:2px}
+/* foldable sidebar sections: the title is a button with no icon; hovering fades it; a folded section keeps only its header */
+.phb{display:flex;align-items:center;flex:1;min-width:0;border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;transition:opacity .15s ease}
+.phb:hover{opacity:.6}
+.phb:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:3px}
+.sec.closed>:not(.ph){display:none!important}
+@media(prefers-reduced-motion:reduce){.phb{transition:none}}
+/* sidebar sections: the same 12px above the header and below the last row, open or folded */
+#side .sec{padding:12px 0}
+#side .sec>.ph:first-child{padding-top:0}
+#side .sec>:last-child{padding-bottom:0;margin-bottom:0}
+#side .sec.closed>.ph{padding-bottom:0}
 .dot{width:6px;height:6px;border-radius:50%;background:var(--blue);flex:none}
-.asset{margin:4px 12px 12px;border:1px dashed var(--line);border-radius:6px;padding:8px;display:grid;gap:8px;cursor:pointer;text-align:center;color:var(--mute)}
+.asset{margin:4px 12px 0;border:1px dashed var(--line);border-radius:6px;padding:8px;display:grid;gap:8px;cursor:pointer;text-align:center;color:var(--mute)}
 .asset.on{border-color:var(--blue);color:var(--ink)}
 .asset img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px;background:var(--field)}
 .sep{border-top:1px solid var(--line)}
@@ -221,7 +232,7 @@ input[type=checkbox]:indeterminate{background-image:url("data:image/svg+xml,%3Cs
 .navrow .btn.sq{flex:none;width:30px;padding:0;display:grid;place-items:center}
 .rgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px 12px 12px;border-bottom:1px solid var(--line)}
 .rgrid .btn{width:100%;padding:0 6px}
-.animrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;margin-top:-4px;color:var(--mute);font-size:11px;min-width:0}
+.animrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;margin-top:8px;color:var(--mute);font-size:11px;min-width:0}
 .animrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .animrow .btn{flex:none;height:26px}
 .aiov{position:fixed;inset:0;z-index:35;background:var(--canvas);display:grid;grid-template-rows:52px minmax(0,1fr)}
@@ -358,7 +369,7 @@ input[type=text]:focus,input[type=password]:focus,textarea:focus,select:focus,.n
 .prow.font+.prow.font{margin-bottom:8px}
 .prow.key{grid-template-columns:96px minmax(0,1fr)}
 .prow.add{grid-template-columns:minmax(0,1fr) auto}
-#aiOpenRow{padding-top:8px}
+#aiOpenRow{padding-top:12px}
 #oNote{padding:12px}
 .ask-h{padding:16px 16px 4px}
 #askD{padding:0 16px;font-size:12px}

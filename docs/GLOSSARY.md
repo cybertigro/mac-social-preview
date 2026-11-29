@@ -18,5 +18,7 @@ updated: 2026-11-30
 | update button | зелёная кнопка обновления | top bar button shown when a newer release is found; installs it and restarts | `#updBtn`, `updInstall` |
 | align | align, выравнивание | horizontal alignment, set separately for the title (`align`, "Title align") and the subtitle (`subAlign`, "Subtitle align"); both global ("Align" in Title style / Subtitle style) and per frame ("Title align" / "Subtitle align" next to the sizes) | `drawNow`, `shared()` in `app.js` |
 | hint line | хинты, хинты на экране снизу | the line at the bottom of the canvas that explains what the pointer is over; Settings → General → Hide hints turns it off | `#hud`, `HINTS`, `applyHints` |
+| fold a section | колапсить секции | hide a sidebar section's contents by clicking its header | `.phb`, `applySecs`, `X.closedSecs` |
+| export settings | export, export settings | the sidebar section with format, scale, quality and the save folder (global and per frame) | `#pGlobal`, `#pFrame` sections in `index.html` |
 | artifact | артефакт | the Claude artifact the app came from; gone, kept only as history | `context/archive/artifact-v120.html` |
 | self-test | — | background check of the real app window | `scripts/selftest.sh`, [testing.md](testing.md) |

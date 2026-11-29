@@ -66,6 +66,20 @@
   await step('updates_ui', async () => { let r; try { await invoke('update_check'); r = 'FAIL: check ran in a self-test'; } catch (e) { r = 'no updater in self-test'; } return ['#updCheck', '#updGo', '#updBtn', '[data-k="autoUpdate"]'].every((q) => document.querySelector(q)) && document.querySelector('#updBtn').hidden ? r : 'FAIL: update controls'; });
   // switches draw a track and a 16px knob in WebKit
   await step('switch_drawn', () => { const sp = document.querySelector('#side .switch span') || document.querySelector('.switch span'); const k = getComputedStyle(sp, '::before'); return sp && k.width === '16px' && getComputedStyle(sp).width === '34px' ? 'knob ' + k.width : 'FAIL: ' + (sp ? k.width : 'no switch'); });
+  // a sidebar section folds on its header button and opens again (the setting is put back as it was)
+  await step('sections_fold', () => {
+    const sec = [...document.querySelectorAll('#side .sec')].find((x) => x.offsetParent && x.querySelector(':scope>.ph .phb')); if (!sec) return 'FAIL: no foldable section';
+    const b = sec.querySelector('.phb'), h0 = sec.getBoundingClientRect().height, was = sec.classList.contains('closed');
+    b.click(); const h1 = sec.getBoundingClientRect().height, closed = sec.classList.contains('closed'); const R = sec.getBoundingClientRect(), P = sec.querySelector(':scope>.ph').getBoundingClientRect(), T = b.getBoundingClientRect(), fg = Math.round(P.top - R.top) + '/' + Math.round(R.bottom - parseFloat(getComputedStyle(sec).borderBottomWidth) - P.bottom) + ' btn ' + Math.round(T.height) + ' ph ' + Math.round(P.height); b.click();
+    return closed !== was && h1 < h0 && sec.classList.contains('closed') === was ? sec.dataset.sec + ': ' + Math.round(h0) + ' → ' + Math.round(h1) + 'px, folded gaps ' + fg : 'FAIL: ' + [was, closed, h0, h1].join(' ');
+  });
+  // every visible sidebar section has the same space above its first child and below its last one
+  await step('section_padding', () => {
+    const gaps = [...document.querySelectorAll('#side .sec')].filter((x) => x.offsetParent).map((x) => { const r = x.getBoundingClientRect(), kids = [...x.children].filter((c) => c.offsetParent), a = kids[0].getBoundingClientRect(), b = kids[kids.length - 1].getBoundingClientRect(); return Math.round(a.top - r.top) + '/' + Math.round(r.bottom - parseFloat(getComputedStyle(x).borderBottomWidth) - b.bottom); });
+    return new Set(gaps).size === 1 && gaps[0].split('/')[0] === gaps[0].split('/')[1] ? gaps[0] : 'FAIL: ' + gaps.join(' ');
+  });
+  // scrolled to the end, the last section's 12px is the only space above the pinned export button
+  await step('export_footer_gap', () => { const f = [...document.querySelectorAll('#side .xfoot')].find((x) => x.offsetParent); const sec = f && f.previousElementSibling; if (!sec) return 'FAIL: no footer'; const side = document.querySelector('#side'), st = side.scrollTop; side.scrollTop = 1e6; const kids = [...sec.children].filter((c) => c.offsetParent); const g = Math.round(f.getBoundingClientRect().top - kids[kids.length - 1].getBoundingClientRect().bottom); side.scrollTop = st; return g <= 13 ? g + 'px' : 'FAIL: ' + g + 'px'; });
   await step('editor_rendered', () => document.querySelectorAll('.frame canvas').length);
   await step('ai_request_refuses_other_hosts', async () => { try { await invoke('ai_request', { provider: 'openai', url: 'https://example.com/x', json: {}, form: null }); return 'FAIL: accepted'; } catch (e) { return String(e); } });
   r.user_agent = navigator.userAgent;
