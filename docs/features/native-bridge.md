@@ -36,6 +36,8 @@ All in `src-tauri/src/lib.rs`.
 | `ai_request` | `provider`, `url`, `json?`, `form?` | POST with the provider's key; see below |
 | `set_window_theme` | `theme?`, `rgb?` | title bar theme (`light`/`dark`, null = system) and window background = the page's computed background; called by `applyTheme`, so resizing never shows white strips |
 | `app_info` | — | `{version, build}`: version from `tauri.conf.json`, build = local build time `YYYYMMDD.HHMM` stamped by `build.rs` (re-stamped when `src/` or `src-tauri/src` change) |
+| `update_check` | — | `{version, notes}` of a newer release or null; keeps it for `update_install` ([updates.md](updates.md)) |
+| `update_install` | — | downloads (events `update-progress` [got, total]), installs, restarts |
 | `selftest_target` / `selftest_log` / `selftest_done` | — | self-test mode only ([testing.md](../testing.md)) |
 
 ## API keys

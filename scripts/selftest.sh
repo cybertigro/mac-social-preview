@@ -12,7 +12,8 @@ if [ "${IDLE:-0}" -gt "${SP_SELFTEST_MAX_IDLE:-240}" ]; then
 fi
 cd "$(dirname "$0")/../src-tauri"
 node ../scripts/vendor.mjs
-cargo build --features tauri/custom-protocol --quiet
+# the dev identity, so a test run uses the dev app's data, never the release app's
+TAURI_CONFIG="$(cat tauri.dev.conf.json)" cargo build --features tauri/custom-protocol --quiet
 OUT="${1:-$(mktemp -d)}"; mkdir -p "$OUT"; rm -f "$OUT/report.json"
 SP_SELFTEST_OUT="$OUT/report.json" ./target/debug/social-previews >"$OUT/log.txt" 2>&1 &
 PID=$!

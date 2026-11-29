@@ -30,7 +30,7 @@ Tauri 2 app. The window is a WKWebView showing the editor page from `src/`; the 
 | `scripts/selftest.sh` | runs the self-test |
 
 ## Build
-- `pnpm build` → `scripts/vendor.mjs`, then `tauri build --bundles app` → `src-tauri/target/release/bundle/macos/Social Previews.app`, then `scripts/install.sh` (`scripts/build.sh` does the build and also signs the update archive, see [updates.md](updates.md)): quits the running app, replaces `/Applications/Social Previews.app`, opens it. `pnpm build:only` stops before installing.
+- Two apps, dev and release ([updates.md](updates.md#dev-and-release-apps)). `pnpm build` → `scripts/build.sh dev` (vendor, `tauri build --bundles app --config src-tauri/tauri.dev.conf.json`) → `Social Previews Dev.app`, then `scripts/install.sh dev`: quits the running dev app, replaces `/Applications/Social Previews Dev.app`, opens it. `pnpm build:only` stops before installing; `pnpm build:release` builds the release app without publishing.
 - `pnpm dev` → vendor + `tauri dev` (no dev server; the page is served from `src/`).
 - A plain `cargo build` does not embed the page (no `custom-protocol` feature) and the window stays blank; use `cargo build --features tauri/custom-protocol` or the pnpm scripts.
 - Identifier `pro.ihar.social-previews`; app data (localStorage, IndexedDB, `.window-state.json`) under `~/Library/Application Support/pro.ihar.social-previews/` and WebKit's store for that identifier.

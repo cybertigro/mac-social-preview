@@ -10,7 +10,7 @@ TAG="v$V"
 NOTES="${1:-Social Previews $V}"
 [ -z "$(git status --porcelain)" ] || { echo "release: commit your changes first"; exit 1; }
 git rev-parse -q --verify "refs/tags/$TAG" >/dev/null && { echo "release: $TAG exists; bump the version in tauri.conf.json"; exit 1; }
-sh scripts/build.sh
+sh scripts/build.sh release
 B=src-tauri/target/release/bundle/macos
 OUT=$(mktemp -d)
 # GitHub turns spaces in asset names into dots, so the archive gets a name without them
@@ -25,5 +25,5 @@ git tag "$TAG"
 git push origin main "$TAG"
 gh release create "$TAG" --repo "$REPO" --title "Social Previews $V" --notes "$NOTES" \
   "$OUT/Social-Previews.app.tar.gz" "$OUT/latest.json"
-sh scripts/install.sh
+# the installed release app is not replaced here: it updates itself from this release (Update button)
 echo "release: $TAG published"

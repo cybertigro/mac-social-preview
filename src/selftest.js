@@ -59,6 +59,8 @@
     return new Set(hs).size === 1 ? hs[0] + 'px' : 'FAIL: ' + hs.join(' / ');
   });
   await step('app_info', async () => { const i = await invoke('app_info'); return i.version + ' (' + i.build + ') · shown ' + document.querySelector('#appVersion').textContent + ' ' + document.querySelector('#appBuild').textContent; });
+  // the updater is off in a self-test: the check answers with an error, the UI pieces exist and stay hidden
+  await step('updates_ui', async () => { let r; try { await invoke('update_check'); r = 'FAIL: check ran in a self-test'; } catch (e) { r = 'no updater in self-test'; } return ['#updCheck', '#updGo', '#updBtn', '[data-k="autoUpdate"]'].every((q) => document.querySelector(q)) && document.querySelector('#updBtn').hidden ? r : 'FAIL: update controls'; });
   await step('editor_rendered', () => document.querySelectorAll('.frame canvas').length);
   await step('ai_request_refuses_other_hosts', async () => { try { await invoke('ai_request', { provider: 'openai', url: 'https://example.com/x', json: {}, form: null }); return 'FAIL: accepted'; } catch (e) { return String(e); } });
   r.user_agent = navigator.userAgent;

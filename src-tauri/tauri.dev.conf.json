@@ -1,0 +1,22 @@
+{
+  "productName": "Social Previews Dev",
+  "identifier": "pro.ihar.social-previews.dev",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Social Previews Dev",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 900,
+        "minHeight": 600,
+        "center": true,
+        "dragDropEnabled": false,
+        "visible": false
+      }
+    ]
+  },
+  "bundle": {
+    "createUpdaterArtifacts": false
+  }
+}

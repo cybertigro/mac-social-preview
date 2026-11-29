@@ -320,35 +320,76 @@ async fn ai_request(
 struct AppInfo {
     version: String,
     build: String,
+    /// "dev" for Social Previews Dev (local builds, no updates), "release" otherwise
+    channel: String,
+}
+
+/// The dev app (tauri.dev.conf.json) never updates itself: only the release app follows GitHub.
+fn is_dev(app: &tauri::AppHandle) -> bool {
+    app.config().identifier.ends_with(".dev")
 }
 
 /// Version from tauri.conf.json and the build number stamped by build.rs (Settings → General).
 #[tauri::command]
 fn app_info(app: tauri::AppHandle) -> AppInfo {
-    AppInfo { version: app.package_info().version.to_string(), build: env!("SP_BUILD").to_string() }
+    AppInfo {
+        version: app.package_info().version.to_string(),
+        build: env!("SP_BUILD").to_string(),
+        channel: if is_dev(&app) { "dev" } else { "release" }.into(),
+    }
 }
 
 // ---------- updates ----------
 
-/// Checks GitHub Releases (`plugins.updater` in tauri.conf.json) a few seconds after launch, so
-/// the page is listening. A newer signed version is downloaded, installed over this app and the
-/// app restarts into it; the page shows "Updating to x…" meanwhile. No update or no network: nothing.
-fn check_for_update(app: tauri::AppHandle) {
+/// The update found by the last check, kept until the person installs it.
+struct PendingUpdate(std::sync::Mutex<Option<tauri_plugin_updater::Update>>);
+
+#[derive(Serialize)]
+struct UpdateInfo {
+    version: String,
+    notes: Option<String>,
+}
+
+/// Reads `latest.json` of the latest GitHub release (`plugins.updater` in tauri.conf.json).
+/// `None` when this version is the newest. The page calls it after launch (if Settings → General
+/// allows) and from "Check for updates".
+#[tauri::command]
+async fn update_check(
+    app: tauri::AppHandle,
+    pending: tauri::State<'_, PendingUpdate>,
+) -> Result<Option<UpdateInfo>, String> {
     use tauri_plugin_updater::UpdaterExt;
-    std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_secs(3));
-        tauri::async_runtime::block_on(async move {
-            let Ok(updater) = app.updater() else { return };
-            let Ok(Some(update)) = updater.check().await else { return };
-            let _ = app.emit("update", update.version.clone());
-            match update.download_and_install(|_, _| {}, || {}).await {
-                Ok(()) => app.restart(),
-                Err(e) => {
-                    let _ = app.emit("update-failed", e.to_string());
-                }
-            }
-        });
-    });
+    // the updater plugin is not registered in a self-test (it would panic, and must not go online)
+    if selftest_out().is_some() {
+        return Err("EPERM: no updates in a self-test".into());
+    }
+    if is_dev(&app) {
+        return Err("EPERM: the dev build does not update; the release app does".into());
+    }
+    let update = app.updater().map_err(err)?.check().await.map_err(err)?;
+    let info = update.as_ref().map(|u| UpdateInfo { version: u.version.clone(), notes: u.body.clone() });
+    *pending.0.lock().map_err(err)? = update;
+    Ok(info)
+}
+
+/// Downloads the checked update (progress as `update-progress` [received, total]), installs it
+/// over this app and restarts into it. Only on the person's click.
+#[tauri::command]
+async fn update_install(app: tauri::AppHandle, pending: tauri::State<'_, PendingUpdate>) -> Result<(), String> {
+    let update = pending.0.lock().map_err(err)?.take().ok_or("EINVAL: check for updates first")?;
+    let progress = app.clone();
+    let mut got: u64 = 0;
+    update
+        .download_and_install(
+            move |chunk, total| {
+                got += chunk as u64;
+                let _ = progress.emit("update-progress", (got, total));
+            },
+            || {},
+        )
+        .await
+        .map_err(err)?;
+    app.restart()
 }
 
 // ---------- window colours ----------
@@ -499,6 +540,7 @@ pub fn run() {
     }
     builder
         .plugin(tauri_plugin_dialog::init())
+        .manage(PendingUpdate(std::sync::Mutex::new(None)))
         .menu(menu)
         .setup(|app| {
             let Some(w) = app.get_webview_window("main") else { return Ok(()) };
@@ -521,7 +563,6 @@ pub fn run() {
             } else {
                 w.show()?;
                 w.set_focus()?;
-                check_for_update(app.handle().clone());
             }
             Ok(())
         })
@@ -551,6 +592,8 @@ pub fn run() {
             key_set,
             ai_request,
             app_info,
+            update_check,
+            update_install,
             set_window_theme,
             selftest_target,
             selftest_log,

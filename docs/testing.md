@@ -18,6 +18,7 @@ Last test review: 2026-11-29 (initial).
 - Self-test of the real window: `scripts/selftest.sh [report-dir]`.
 
 ## Self-test
+- `scripts/selftest.sh` builds with the dev identity (`TAURI_CONFIG` = `tauri.dev.conf.json`), so a run touches only the dev app's data.
 - `SP_SELFTEST_OUT=/path/report.json` starts the background test mode (`src-tauri/src/lib.rs`, `src/selftest.js`); it has no effect on normal launches.
 - The app becomes an accessory app (no Dock icon, never focused), its window sits under all other windows, unfocusable and click-through, WebKit's occlusion check is off. It never takes the user's screen or input.
 - Never touches the Keychain: `key_status` answers false and `key_set` / `ai_request` refuse in this mode.

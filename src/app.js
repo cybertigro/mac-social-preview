@@ -17,7 +17,7 @@ const DEF={title:'How we grew 3× in a year and what came of it',sub:'blog.examp
 const STYLE=['font','weight','subWeight','color','colorO','subColorO','size','subFont','subSize','subColor','pos','align','gap','padT','padR','padB','padL','dim','shadow','lh','ls','subLh','subLs'];
 const OVK=['title','size','subSize','pos','align','gap','padT','padR','padB','padL','dim','shadow'];
 const PADS=[['padT','Top','T'],['padR','Right','R'],['padB','Bottom','B'],['padL','Left','L']];
-const XDEF={fmt:'jpg',q:0.92,folder:'',folderPicked:false,theme:'auto',scale:'1',sw:320,lw:220,aw:324,aiModel:'',aiShape:'square',left:false,gfonts:[],dfont:'Inter',dweight:'800',dsubFont:'Inter',dsubWeight:'600',dlh:1.1,dls:0,dsubLh:1.3,dsubLs:0,order:[...new Set(F.map(f=>f.net))]};
+const XDEF={fmt:'jpg',q:0.92,folder:'',folderPicked:false,theme:'auto',scale:'1',sw:320,lw:220,aw:324,aiModel:'',aiShape:'square',left:false,gfonts:[],dfont:'Inter',dweight:'800',dsubFont:'Inter',dsubWeight:'600',dlh:1.1,dls:0,dsubLh:1.3,dsubLs:0,autoUpdate:true,order:[...new Set(F.map(f=>f.net))]};
 const $=s=>document.querySelector(s);
 const side=$('#side'),vp=$('#vp'),world=$('#world');
 let G={...DEF},X={...XDEF},img=null,imgURL='',imgSig='',anim=null,sel=null,sels=[],downloads=null,desk=null;
@@ -60,7 +60,7 @@ const shared=s=>{
   <div class="prow wide" data-f="pos"><span class="pl"${tip}>Position</span><div class="seg" data-s="${s}" data-k="pos"><button data-v="top">Top</button><button data-v="center">Center</button><button data-v="bottom">Bottom</button></div></div>
   <div class="prow wide" data-f="align"><span class="pl"${tip}>Align</span><div class="seg" data-s="${s}" data-k="align"><button data-v="left">Left</button><button data-v="center">Center</button><button data-v="right">Right</button></div></div>`+range('gap','Gap',0,0.15,0.005)+
   `<div class="prow wide" data-g="pad"><span class="pl"${tip}>Padding</span><div class="pads">${PADS.map(([k,n,a])=>`<label class="pcell" data-f="${k}" title="${n} padding, % of the short side${s==='o'?' · double-click the letter to restore':''}"><span>${a}</span><input class="pin" inputmode="decimal" data-s="${s}" data-pk="${k}" aria-label="${n} padding"></label>`).join('')}</div></div>`+range('dim','Overlay',0,1,0.05)+`
-  <div class="prow wide" data-f="shadow"><span class="pl"${tip}>Shadow</span><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-s="${s}" data-k="shadow"> Text shadow</label></div>`;
+  <div class="prow wide" data-f="shadow"><span class="pl"${tip}>Shadow</span><label class="chk"><input type="checkbox" data-s="${s}" data-k="shadow"> Text shadow</label></div>`;
 };
 $('#gShared').innerHTML=shared('g');$('#oShared').innerHTML=shared('o');
 
@@ -515,8 +515,6 @@ function undo(){histCommit();if(!H.undo.length)return;H.redo.push(H.last);restor
 function redo(){histCommit();if(!H.redo.length)return;H.undo.push(H.last);restore(H.redo.pop());toast('Redo')}
 $('#undoBtn').onclick=undo;$('#redoBtn').onclick=redo;
 // ⌘Z / ⇧⌘Z arrive from the app menu: in a text field they edit the text, elsewhere the canvas history
-// self-update (src-tauri: check_for_update): the toast says what is happening, the app restarts by itself
-if(window.__native){__native.listen('update',e=>dtShow('busy',`Updating to ${e.payload}…`));__native.listen('update-failed',e=>{doneHide();toast('Update failed: '+String(e.payload).slice(0,80))})}
 if(window.__native)__native.listen('menu',e=>{const id=e.payload;if(editingText())document.execCommand(id);else if(id==='undo')undo();else redo()});
 // one rule for both paths: ⌘Z edits text in a text, password or search field and a textarea
 function editingText(){const a=document.activeElement;return !!a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&['text','password','search'].includes(a.type)))}
@@ -1139,7 +1137,32 @@ $('#settings .settabs').addEventListener('keydown',e=>{
   const n=tabs[(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length];setTab(n.dataset.st);n.focus();
 });
 setTab('general');
-if(window.__native)__native.invoke('app_info').then(i=>{$('#appVersion').textContent=i.version;$('#appBuild').textContent=i.build}).catch(()=>{});
+// updates (src-tauri: update_check / update_install): checked after launch when Settings → General allows it;
+// a found version shows the green header button and "Update to x" in General; installing restarts the app
+const UPD={info:null,busy:false};
+function updUI(msg){
+  const v=UPD.info&&UPD.info.version;
+  $('#updBtn').hidden=!v||UPD.busy;$('#updBtn').textContent=v?`Update to ${v}`:'';
+  $('#updGo').hidden=!v;$('#updGo').textContent=v?`Update to ${v}`:'';$('#updGo').disabled=UPD.busy;$('#updCheck').disabled=UPD.busy;
+  if(msg!==undefined)$('#updNote').textContent=msg;
+}
+async function updCheck(quiet){
+  if(!window.__native||UPD.busy)return;UPD.busy=true;updUI(quiet?undefined:'Checking…');
+  try{UPD.info=await __native.invoke('update_check');UPD.busy=false;updUI(UPD.info?`Version ${UPD.info.version} is available`:(quiet?'':'You have the latest version'))}
+  catch(e){UPD.busy=false;UPD.info=null;updUI(quiet?'':'Could not check: '+String(e).slice(0,80))}
+}
+async function updInstall(){
+  if(!UPD.info||UPD.busy)return;const v=UPD.info.version;UPD.busy=true;updUI(`Updating to ${v}…`);dtShow('busy',`Updating to ${v}…`);
+  try{await __native.invoke('update_install')}
+  catch(e){UPD.busy=false;doneHide();updUI('Update failed: '+String(e).slice(0,80));toast('Update failed')}
+}
+if(window.__native)__native.listen('update-progress',e=>{const [got,total]=e.payload;if(UPD.info&&total)dtShow('busy',`Updating to ${UPD.info.version}… ${Math.round(got/total*100)}%`)});
+$('#updCheck').onclick=()=>updCheck(false);$('#updGo').onclick=updInstall;$('#updBtn').onclick=updInstall;
+// the dev build (Social Previews Dev) never updates: no update controls, no check
+if(window.__native)__native.invoke('app_info').then(i=>{
+  $('#appVersion').textContent=i.version;$('#appBuild').textContent=i.channel==='dev'?i.build+' · dev':i.build;
+  if(i.channel==='dev'){$('#updRows').hidden=true;$('#devNote').hidden=false}else if(X.autoUpdate)setTimeout(()=>updCheck(true),3000);
+}).catch(()=>{});
 const openSet=()=>{$('#settings').hidden=false;syncUI();setTab(setTabNow);$('#settings [data-st][aria-selected=true]').focus()};
 const closeSet=()=>{$('#settings').hidden=true;$('#setBtn').focus()};
 $('#setBtn').onclick=openSet;$('#setX').onclick=closeSet;

@@ -15,5 +15,6 @@ updated: 2026-11-30
 | line height | line height, межстрочный | title / subtitle line box as % of the font size (`G.lh`, `G.subLh`; defaults `X.dlh`, `X.dsubLh`) | `drawNow` in `app.js` |
 | letter spacing | letter spacing, трекинг | extra space between letters as % of the font size, may be negative (`G.ls`, `G.subLs`; defaults `X.dls`, `X.dsubLs`) | `ctx.letterSpacing` in `drawNow` |
 | font list | список шрифтов | Settings → Fonts section listing built-in, Google and uploaded fonts, with adding by Google name and uploading files | `#fontList`, `renderFonts` |
+| update button | зелёная кнопка обновления | top bar button shown when a newer release is found; installs it and restarts | `#updBtn`, `updInstall` |
 | artifact | артефакт | the Claude artifact the app came from; gone, kept only as history | `context/archive/artifact-v120.html` |
 | self-test | — | background check of the real app window | `scripts/selftest.sh`, [testing.md](testing.md) |

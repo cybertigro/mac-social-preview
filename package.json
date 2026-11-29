@@ -1,15 +1,16 @@
 {
   "name": "social-previews",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "scripts": {
     "vendor": "node scripts/vendor.mjs",
     "tauri": "tauri",
-    "dev": "node scripts/vendor.mjs && tauri dev",
-    "build": "sh scripts/build.sh && sh scripts/install.sh",
-    "build:only": "sh scripts/build.sh",
-    "release": "sh scripts/release.sh"
+    "dev": "node scripts/vendor.mjs && tauri dev --config src-tauri/tauri.dev.conf.json",
+    "build": "sh scripts/build.sh dev && sh scripts/install.sh dev",
+    "build:only": "sh scripts/build.sh dev",
+    "release": "sh scripts/release.sh",
+    "build:release": "sh scripts/build.sh release"
   },
   "dependencies": {
     "gifenc": "1.0.3",

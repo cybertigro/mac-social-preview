@@ -23,6 +23,7 @@
   <button class="tb" id="zIn" title="Zoom in (+)" aria-label="Zoom in">+</button>
   <button class="tb" id="setBtn" title="Settings" aria-label="Settings" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M6.24 3.32 6.69 1.53 9.31 1.53 9.76 3.32 10.06 3.45 11.65 2.50 13.50 4.35 12.55 5.94 12.68 6.24 14.47 6.69 14.47 9.31 12.68 9.76 12.55 10.06 13.50 11.65 11.65 13.50 10.06 12.55 9.76 12.68 9.31 14.47 6.69 14.47 6.24 12.68 5.94 12.55 4.35 13.50 2.50 11.65 3.45 10.06 3.32 9.76 1.53 9.31 1.53 6.69 3.32 6.24 3.45 5.94 2.50 4.35 4.35 2.50 5.94 3.45Z"/><circle cx="8" cy="8" r="2.2"/></svg></button>
   <button class="tb" id="bugBtn" title="Report a bug" aria-label="Report a bug"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><rect x="4.5" y="4.5" width="7" height="9" rx="3.5"/><path d="M6 4.5a2 2 0 0 1 4 0M8 7.5v6M4.5 8H2M14 8h-2.5M4.8 11.5l-2 1.5M11.2 11.5l2 1.5M4.8 5.5l-2-1.5M11.2 5.5l2-1.5"/></svg></button>
+  <button class="tb updbtn" id="updBtn" hidden title="Install the new version and restart"></button>
 </header>
 
 <div class="main">
@@ -151,6 +152,12 @@
         <p class="note after">Auto follows the system.</p>
         <div class="prow wide about"><span class="pl">Version</span><span class="v" id="appVersion">—</span></div>
         <div class="prow wide about"><span class="pl">Build</span><span class="v" id="appBuild">—</span></div>
+      <div id="updRows">
+      <div class="prow wide"><span class="pl">Updates</span><label class="chk"><input type="checkbox" data-s="x" data-k="autoUpdate"> Check automatically after launch</label></div>
+      <div class="btns"><button class="btn" id="updCheck">Check for updates</button><button class="btn blue" id="updGo" hidden></button></div>
+      <p class="note after" id="updNote" aria-live="polite"></p>
+      </div>
+      <p class="note after" id="devNote" hidden>Dev build: it does not update itself. Updates come to the Social Previews app installed from releases.</p>
       </div>
       <div class="spane" role="tabpanel" id="spFonts" data-sp="fonts" aria-labelledby="stFonts">
         <div class="sec dlg">
