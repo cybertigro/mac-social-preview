@@ -1,0 +1,66 @@
+// Background self-test. Runs only when the app is started with SP_SELFTEST_OUT=/path/report.json
+// (see docs/testing.md): checks what only the real WebKit window can answer, writes a JSON report
+// there and quits. A normal launch asks once (selftest_target → null) and does nothing else.
+(async () => {
+  const { invoke } = window.__TAURI__.core;
+  let out = null;
+  try { out = await invoke('selftest_target'); } catch (_) { return; }
+  if (!out) return;
+  const r = {};
+  const step = async (name, fn) => { invoke('selftest_log', { m: name }); try { r[name] = await fn(); } catch (e) { r[name] = 'FAIL: ' + String(e && e.message || e); } };
+  invoke('selftest_log', { m: 'started' });
+  await new Promise((res) => setTimeout(res, 1500)); // let app.js start
+  const script = (src, g) => new Promise((res, rej) => { const t = document.createElement('script'); t.src = src; t.onload = () => res(typeof window[g]); t.onerror = () => rej(new Error('load ' + src)); document.head.appendChild(t); });
+  await step('vendor_jszip', () => script('vendor/jszip.min.js', 'JSZip'));
+  await step('vendor_mp4muxer', () => script('vendor/mp4-muxer.js', 'Mp4Muxer'));
+  await step('vendor_html2image', () => script('vendor/html-to-image.js', 'htmlToImage'));
+  await step('vendor_omggif', async () => typeof (await import(new URL('vendor/omggif.esm.js', location.href).href)).GifReader);
+  // the GIF encoder pool: a module worker from a blob URL importing the bundled gifenc
+  await step('gif_worker', () => new Promise((res, rej) => {
+    const url = URL.createObjectURL(new Blob([`import * as lib from '${new URL('vendor/gifenc.esm.js', location.href).href}';self.postMessage(typeof lib.GIFEncoder)`], { type: 'text/javascript' }));
+    let w; try { w = new Worker(url, { type: 'module' }); } catch (e) { return rej(e); }
+    const t = setTimeout(() => rej(new Error('no answer in 8 s')), 8000);
+    w.onmessage = (e) => { clearTimeout(t); w.terminate(); res(e.data); };
+    w.onerror = (e) => { clearTimeout(t); rej(new Error(e.message || 'worker error')); };
+  }));
+  // one 64×64 frame through the encoder the export uses
+  await step('gif_encode', async () => {
+    const lib = await import(new URL('vendor/gifenc.esm.js', location.href).href);
+    const d = new Uint8ClampedArray(64 * 64 * 4).map((_, i) => (i * 7) & 255);
+    const p = lib.quantize(d, 256), e = lib.GIFEncoder();
+    e.writeFrame(lib.applyPalette(d, p), 64, 64, { palette: p }); e.finish();
+    const b = e.bytes(); return String.fromCharCode(...b.slice(0, 6)) + ' ' + b.length + ' bytes';
+  });
+  await step('webcodecs_video_encoder', async () => !!window.VideoEncoder && (await VideoEncoder.isConfigSupported({ codec: 'avc1.640034', width: 1080, height: 1920, bitrate: 8e6, framerate: 30 })).supported);
+  await step('image_decoder', () => !!window.ImageDecoder);
+  await step('fonts_google', async () => { await document.fonts.load('800 40px Inter'); return document.fonts.check('800 40px Inter'); });
+  await step('desktop_shim', async () => { const d = await claude.use('desktop'); return !!(d && d.fs && d.native); });
+  await step('home_dir', () => invoke('home_dir'));
+  // the Keychain is never touched in a self-test: key_status answers false without asking it
+  await step('key_status_no_keychain', async () => { const k = await invoke('key_status'); return k.openai === false && k.google === false; });
+  await step('fs_write_read', async () => {
+    const dir = out.replace(/\/[^/]*$/, '') + '/selftest-files';
+    const d = await claude.use('desktop');
+    await d.fs.mkdir(dir);
+    await d.fs.writeFile(dir + '/ünïcode file.bin', new Uint8Array([1, 2, 3, 250]));
+    return await d.fs.exists(dir + '/ünïcode file.bin');
+  });
+  await step('window_theme', async () => { await invoke('set_window_theme', { theme: null, rgb: [30, 30, 30] }); return getComputedStyle(document.body).backgroundColor; });
+  await step('canvas_letter_spacing', () => 'letterSpacing' in CanvasRenderingContext2D.prototype);
+  // every settings label fits its column (open dialogs measured while hidden would read 0, so only visible ones count)
+  await step('labels_fit', () => { const bad = [...document.querySelectorAll('.pl')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent); return bad.length ? 'FAIL: ' + bad.join(', ') : true; });
+  await step('typography_controls', () => ['lh', 'ls', 'subLh', 'subLs', 'dlh', 'dls', 'dsubLh', 'dsubLs'].every((k) => document.querySelector(`[data-k="${k}"]`)));
+  await step('settings_tabs', () => { const t = [...document.querySelectorAll('#settings [data-st]')].map((b) => b.textContent).join('|'); const panels = document.querySelectorAll('#settings [data-sp]').length; return t === 'General|Fonts|AI' && panels === 3 ? t : 'FAIL: ' + t + ' / ' + panels; });
+  // the Settings dialog keeps one height whichever tab is open
+  await step('settings_height_steady', () => {
+    const ov = document.querySelector('#settings'), dlg = ov.querySelector('.bugdlg'); ov.hidden = false;
+    const hs = [...ov.querySelectorAll('[data-st]')].map((b) => { b.click(); return Math.round(dlg.getBoundingClientRect().height); });
+    ov.querySelector('[data-st="general"]').click(); ov.hidden = true;
+    return new Set(hs).size === 1 ? hs[0] + 'px' : 'FAIL: ' + hs.join(' / ');
+  });
+  await step('app_info', async () => { const i = await invoke('app_info'); return i.version + ' (' + i.build + ') · shown ' + document.querySelector('#appVersion').textContent + ' ' + document.querySelector('#appBuild').textContent; });
+  await step('editor_rendered', () => document.querySelectorAll('.frame canvas').length);
+  await step('ai_request_refuses_other_hosts', async () => { try { await invoke('ai_request', { provider: 'openai', url: 'https://example.com/x', json: {}, form: null }); return 'FAIL: accepted'; } catch (e) { return String(e); } });
+  r.user_agent = navigator.userAgent;
+  await invoke('selftest_done', { report: JSON.stringify(r, null, 2) });
+})();

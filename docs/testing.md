@@ -1,0 +1,41 @@
+---
+created: 2026-11-29
+updated: 2026-11-30
+---
+# Testing
+
+## Contents
+- [Run](#run)
+- [Self-test](#self-test)
+- [Manual checklist](#manual-checklist)
+- [Gaps](#gaps)
+
+Last test review: 2026-11-29 (initial).
+
+## Run
+- Rust unit tests: `cd src-tauri && cargo test` — percent-decoding of paths, `~` expansion, key validation, keys only reach their provider's host.
+- JS syntax: `node --check src/app.js src/native.js src/selftest.js`.
+- Self-test of the real window: `scripts/selftest.sh [report-dir]`.
+
+## Self-test
+- `SP_SELFTEST_OUT=/path/report.json` starts the background test mode (`src-tauri/src/lib.rs`, `src/selftest.js`); it has no effect on normal launches.
+- The app becomes an accessory app (no Dock icon, never focused), its window sits under all other windows, unfocusable and click-through, WebKit's occlusion check is off. It never takes the user's screen or input.
+- Never touches the Keychain: `key_status` answers false and `key_set` / `ai_request` refuse in this mode.
+- Checks: vendor libraries load, a module worker imports gifenc, one GIF frame encodes, WebCodecs H.264 1080×1920, `ImageDecoder` presence, Google Fonts, the desktop shim, `home_dir`, `key_status`, a write with a non-ASCII path, 10 frames rendered, `ai_request` refuses a foreign host, canvas `letterSpacing` exists, visible labels fit their column, the typography controls exist, Settings has its three tabs and keeps one height on each, version and build reach General. Files go next to the report (`selftest-files/`).
+- The report is JSON; any `FAIL:` value fails the script.
+- Needs someone using the Mac: while it is idle (display dimmed or asleep, screen saver, lock) WebKit runs no page script. The script checks input idle time first and skips with exit 2 above `SP_SELFTEST_MAX_IDLE` seconds (default 240) instead of timing out. Exit codes: 0 pass, 1 fail, 2 skipped.
+- A run neither restores nor saves the window state (the window-state plugin is off in this mode), so it never overwrites the user's window size and place.
+
+## Manual checklist
+Needs real interaction; unverified until someone does it:
+- ⌘Z / ⇧⌘Z undo the canvas; in a text field they undo text.
+- Drop and paste an image, an animated GIF.
+- Export each format at 1x and 2x; Show folder brings Finder to the front with the file selected.
+- Save folder: the picker opens at the current folder; Open folder.
+- AI: save a key, generate, edit, remove the key; error text from the provider.
+- Window size and place come back after quit and relaunch.
+- Light and dark themes; toasts inverted.
+
+## Gaps
+- No automated test of the editor's own behavior (rendering, export output, undo); it was verified in the artifact before the port; changes since then are checked by hand.
+- AI requests are not tested against the real APIs automatically (cost).

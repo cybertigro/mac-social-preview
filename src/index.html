@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Social Previews</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=Onest:wght@100..900&family=Montserrat:wght@100..900&family=Playfair+Display:wght@400..900&family=Oswald:wght@200..700&family=Unbounded:wght@200..900&family=Rubik:wght@300..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="name">
+    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="5" fill="#0d99ff"/><rect x="5" y="5" width="7" height="7" rx="1.5" fill="#fff"/><rect x="13.5" y="5" width="3.5" height="12" rx="1.5" fill="#fff" opacity=".7"/><rect x="5" y="13.5" width="7" height="3.5" rx="1.5" fill="#fff" opacity=".7"/></svg>
+    Social Previews <small id="docName"></small>
+  </div>
+  <button class="tb hbtn" id="undoBtn" title="Undo (⌘/Ctrl+Z)" aria-label="Undo" disabled><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8H7"/></svg></button>
+  <button class="tb hbtn" id="redoBtn" title="Redo (⌘/Ctrl+Shift+Z)" aria-label="Redo" disabled><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 3.5l3 3-3 3"/><path d="M13.5 6.5h-7a4 4 0 0 0 0 8H9"/></svg></button>
+  <span class="gap8"></span>
+  <button class="tb" id="zOut" title="Zoom out (−)" aria-label="Zoom out">−</button>
+  <div class="zwrap"><button class="tb zoom" id="zVal" aria-haspopup="menu" aria-expanded="false"><span id="zTxt">100%</span><svg width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1.5 3l2.5 2.5L6.5 3"/></svg></button><div class="zmenu" id="zMenu" role="menu" hidden></div></div>
+  <button class="tb" id="zIn" title="Zoom in (+)" aria-label="Zoom in">+</button>
+  <button class="tb" id="setBtn" title="Settings" aria-label="Settings" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M6.24 3.32 6.69 1.53 9.31 1.53 9.76 3.32 10.06 3.45 11.65 2.50 13.50 4.35 12.55 5.94 12.68 6.24 14.47 6.69 14.47 9.31 12.68 9.76 12.55 10.06 13.50 11.65 11.65 13.50 10.06 12.55 9.76 12.68 9.31 14.47 6.69 14.47 6.24 12.68 5.94 12.55 4.35 13.50 2.50 11.65 3.45 10.06 3.32 9.76 1.53 9.31 1.53 6.69 3.32 6.24 3.45 5.94 2.50 4.35 4.35 2.50 5.94 3.45Z"/><circle cx="8" cy="8" r="2.2"/></svg></button>
+  <button class="tb" id="bugBtn" title="Report a bug" aria-label="Report a bug"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><rect x="4.5" y="4.5" width="7" height="9" rx="3.5"/><path d="M6 4.5a2 2 0 0 1 4 0M8 7.5v6M4.5 8H2M14 8h-2.5M4.8 11.5l-2 1.5M11.2 11.5l2 1.5M4.8 5.5l-2-1.5M11.2 5.5l2-1.5"/></svg></button>
+</header>
+
+<div class="main">
+  <aside class="left" id="left">
+    <div class="ph">Networks</div>
+    <p class="note tight">Drag to reorder rows on the canvas.</p>
+    <div id="nets"></div>
+  </aside>
+
+  <div class="vp" id="vp">
+    <button class="fbtn" id="lt" title="Toggle networks panel" aria-label="Toggle networks panel" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11"/></svg></button>
+    <div id="world"></div>
+    <div class="hud" id="hud" aria-live="polite">Drag to select · Space+drag or wheel to pan · Shift+click to multi-select · Double-click to position image · Ctrl/⌘ + wheel to zoom</div>
+    <div class="fv" id="ed" role="dialog" aria-modal="true" aria-labelledby="edName">
+      <div class="fbar">
+        <b id="edName"></b><span class="v mute" id="edSize"></span><span class="v mute" id="edView"></span>
+        <span class="grow"></span>
+        <button class="btn blue" id="edClose">Done</button>
+      </div>
+      <div class="fstage" id="edStage"></div>
+      <div class="fhint">Drag anywhere to move image · wheel to scale · double-click to reset · Esc or ⌘/Ctrl+click outside to close</div>
+    </div>
+  </div>
+
+  <div class="rsz" id="rszL" role="separator" aria-orientation="vertical" aria-label="Resize networks panel" title="Drag to resize · double-click to reset"></div>
+  <div class="rsz" id="rsz" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" title="Drag to resize · double-click to reset"></div>
+  <aside class="right" id="side">
+    <div id="pGlobal">
+      <div class="ph first">Global settings</div>
+      <p class="note">Apply to every frame. Select a frame to customise it.</p>
+      <div class="rgrid"><button class="btn" id="resetG">Reset to defaults</button><button class="btn" id="resetAll">Reset overrides</button></div>
+      <div class="sec">
+        <div class="ph">Image</div>
+        <div class="asset" id="drop" tabindex="0" role="button" aria-label="Replace image">
+          <img id="thumb" alt="">
+          <span>Click, drop or paste an image or GIF</span>
+        </div>
+        <input type="file" id="file" accept="image/*" hidden>
+        <div id="animInfo" class="animrow" hidden><span id="animTxt"></span><button class="btn" id="animPlay">Pause</button></div>
+        <div class="btns" id="aiOpenRow" hidden><button class="btn full" id="aiOpen">✦ Edit image with AI</button></div>
+      </div>
+      <div class="sec">
+        <div class="ph">Text</div>
+        <div class="prow full"><span class="pl">Title</span><textarea data-s="g" data-k="title" aria-label="Title"></textarea></div>
+        <div class="prow full"><span class="pl">Subtitle</span><input type="text" data-s="g" data-k="sub" aria-label="Subtitle" placeholder="Optional"></div>
+      </div>
+      <div class="sec">
+        <div class="ph">Title style</div>
+        <div class="prow wide"><span class="pl">Font</span><select data-s="g" data-k="font" aria-label="Title font"></select></div>
+        <div class="prow wide"><span class="pl">Weight</span><select data-s="g" data-k="weight" aria-label="Title weight"><option value="300">Light</option><option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option><option value="800">Extrabold</option><option value="900">Black</option></select></div>
+        <div class="prow"><span class="pl">Size</span><input type="range" data-s="g" data-k="size" min="0" max="1.6" step="0.05" aria-label="Title size"><input class="v num" inputmode="decimal" aria-label="Value"></div>
+        <div class="prow typo"><span class="pl">Line height</span><input type="range" data-s="g" data-k="lh" min="0.8" max="2" step="0.05" aria-label="Title line height"><input class="v num" inputmode="decimal" aria-label="Title line height value"></div>
+        <div class="prow typo"><span class="pl">Letter spacing</span><input type="range" data-s="g" data-k="ls" min="-0.1" max="0.3" step="0.005" aria-label="Title letter spacing"><input class="v num" inputmode="decimal" aria-label="Title letter spacing value"></div>
+        <div class="prow wide"><span class="pl">Color</span><div class="cp"><label class="sw" title="Pick color"><input type="color" data-s="g" data-k="color" aria-label="Title color"><i></i></label><input class="hex" data-s="g" data-hk="color" maxlength="7" spellcheck="false" aria-label="Title hex"><span class="opw"><input class="op" data-s="g" data-ok="colorO" inputmode="decimal" aria-label="Title opacity"><span>%</span></span></div></div>
+      </div>
+      <div class="sec">
+        <div class="ph">Subtitle style</div>
+        <div class="prow wide"><span class="pl">Font</span><select data-s="g" data-k="subFont" aria-label="Subtitle font"></select></div>
+        <div class="prow wide"><span class="pl">Weight</span><select data-s="g" data-k="subWeight" aria-label="Subtitle weight"><option value="300">Light</option><option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option><option value="800">Extrabold</option><option value="900">Black</option></select></div>
+        <div class="prow"><span class="pl">Size</span><input type="range" data-s="g" data-k="subSize" min="0" max="2" step="0.05" aria-label="Subtitle size"><input class="v num" inputmode="decimal" aria-label="Value"></div>
+        <div class="prow typo"><span class="pl">Line height</span><input type="range" data-s="g" data-k="subLh" min="0.8" max="2" step="0.05" aria-label="Subtitle line height"><input class="v num" inputmode="decimal" aria-label="Subtitle line height value"></div>
+        <div class="prow typo"><span class="pl">Letter spacing</span><input type="range" data-s="g" data-k="subLs" min="-0.1" max="0.3" step="0.005" aria-label="Subtitle letter spacing"><input class="v num" inputmode="decimal" aria-label="Subtitle letter spacing value"></div>
+        <div class="prow wide"><span class="pl">Color</span><div class="cp"><label class="sw" title="Pick color"><input type="color" data-s="g" data-k="subColor" aria-label="Subtitle color"><i></i></label><input class="hex" data-s="g" data-hk="subColor" maxlength="7" spellcheck="false" aria-label="Subtitle hex"><span class="opw"><input class="op" data-s="g" data-ok="subColorO" inputmode="decimal" aria-label="Subtitle opacity"><span>%</span></span></div></div>
+      </div>
+      <div class="sec">
+        <div class="ph">Layout</div>
+        <div id="gShared"></div>
+      </div>
+      <div class="sec">
+        <div class="ph">Export</div>
+        <div class="prow wide"><span class="pl">Format</span><div class="seg" data-s="x" data-k="fmt"><button data-v="jpg">JPG</button><button data-v="png">PNG</button><button data-v="gif">GIF</button><button data-v="mp4">MP4</button></div></div>
+        <div class="prow wide"><span class="pl">Scale</span><div class="seg" data-s="x" data-k="scale"><button data-v="1">1x</button><button data-v="2">2x</button></div></div>
+        <div class="prow"><span class="pl">Quality</span><input type="range" data-s="x" data-k="q" min="0.6" max="1" step="0.02" aria-label="Quality JPG"><input class="v num" inputmode="decimal" aria-label="Value"></div>
+        <div id="folderRow" hidden>
+          <div class="prow full"><span class="pl">Save folder</span><div class="fpick"><button class="fpath" id="pickFolder" aria-label="Save folder, choose another"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 3.5a1 1 0 0 1 1-1h3l1.2 1.5h4.8a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/></svg><span id="folderPath"></span></button><button class="btn" id="openFolder">Open folder</button></div></div>
+        </div>
+      </div>
+      <div class="xfoot"><button class="btn blue full" id="dlAll">Save all to folder</button></div>
+    </div>
+
+    <div id="pFrame" hidden>
+      <div class="ph first"><span id="selName">Frame</span><span class="v mute" id="selSize"></span></div>
+      <div class="navrow"><button class="btn" id="z100">Actual size</button><button class="btn" id="zSel">Focus</button></div>
+      <div class="sec" id="imgSec">
+        <div class="ph">Image in frame</div>
+        <div class="prow" id="imgRow"><span class="pl" title="Double-click to reset scale and position">Scale</span><input type="range" id="imgZoom" min="1" max="3" step="0.01" aria-label="Image scale"><input class="v num" id="imgZoomV" inputmode="decimal" aria-label="Image scale value"></div>
+      </div>
+      <div class="sec">
+        <div class="ph">Overrides<span class="r"><button class="ibtn" id="resetO" title="Reset to global" aria-label="Reset to global"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a5 5 0 1 0 1.6-3.7"/><path d="M3 2.5v2.8h2.8"/></svg></button></span></div>
+        
+        <div id="oShared"></div>
+      </div>
+      <div class="sec">
+        <div class="ph">Export</div>
+        <div id="eShared">
+          <div class="prow wide" data-f="fmt"><span class="pl" title="Double-click to restore the global value">Format</span><div class="seg" data-s="e" data-k="fmt"><button data-v="jpg">JPG</button><button data-v="png">PNG</button><button data-v="gif">GIF</button><button data-v="mp4">MP4</button></div></div>
+          <div class="prow wide" data-f="scale"><span class="pl" title="Double-click to restore the global value">Scale</span><div class="seg" data-s="e" data-k="scale"><button data-v="1">1x</button><button data-v="2">2x</button></div></div>
+          <div class="prow" data-f="q"><span class="pl" title="Double-click to restore the global value">Quality</span><input type="range" data-s="e" data-k="q" min="0.6" max="1" step="0.02" aria-label="Quality"><input class="v num" inputmode="decimal" aria-label="Quality value"></div>
+        </div>
+      </div>
+      <p class="note" id="oNote"></p>
+      <div class="xfoot"><button class="btn blue full" id="dlSel">Export frame</button></div>
+    </div>
+  </aside>
+</div>
+
+<div class="zmenu cmenu" id="ctx" role="menu" hidden></div>
+<div class="bugov" id="bug" hidden>
+  <div class="bugdlg" role="dialog" aria-modal="true" aria-labelledby="bugT">
+    <div class="ph dlg-h"><span id="bugT" class="dlg-t">Report a bug</span><button class="ibtn" id="bugX" aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.5"><path d="M3 3l8 8M11 3l-8 8"/></svg></button></div>
+    <p class="note dlg">A screenshot of the window was taken. Save it, then attach it to the email. The email opens with a template for describing the problem.</p>
+    <div class="bugshot"><img id="bugImg" alt="Screenshot of the window"></div>
+    <div class="bugmail">Email: <b>support@ihar.pro</b> <button class="btn" id="bugCopy">Copy address</button></div>
+    <div class="btns dlg-btns"><button class="btn" id="bugSave">Save screenshot</button><button class="btn" id="bugClip">Copy screenshot</button><a class="btn blue link" id="bugMail" href="#">Open email</a></div>
+  </div>
+</div>
+<div class="bugov" id="settings" hidden>
+  <div class="bugdlg wide" role="dialog" aria-modal="true" aria-labelledby="setT">
+    <div class="dlg-top">
+      <div class="ph dlg-h"><span id="setT" class="dlg-t">Settings</span><button class="ibtn" id="setX" aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.5"><path d="M3 3l8 8M11 3l-8 8"/></svg></button></div>
+      <div class="seg settabs" role="tablist" aria-label="Settings sections"><button role="tab" id="stGeneral" data-st="general" aria-controls="spGeneral">General</button><button role="tab" id="stFonts" data-st="fonts" aria-controls="spFonts">Fonts</button><button role="tab" id="stAi" data-st="ai" aria-controls="spAi">AI</button></div>
+    </div>
+    <div class="setpanes">
+      <div class="sec dlg" role="tabpanel" id="spGeneral" data-sp="general" aria-labelledby="stGeneral">
+        <div class="prow wide"><span class="pl">Theme</span><div class="seg" data-s="x" data-k="theme"><button data-v="auto">Auto</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div></div>
+        <p class="note after">Auto follows the system.</p>
+        <div class="prow wide about"><span class="pl">Version</span><span class="v" id="appVersion">—</span></div>
+        <div class="prow wide about"><span class="pl">Build</span><span class="v" id="appBuild">—</span></div>
+      </div>
+      <div class="spane" role="tabpanel" id="spFonts" data-sp="fonts" aria-labelledby="stFonts">
+        <div class="sec dlg">
+        <div class="ph">Defaults</div>
+        <p class="note under">Used by “Reset to defaults”.</p>
+        <div class="prow font"><span class="pl">Title</span><select data-s="x" data-k="dfont" aria-label="Default title font"></select><select data-s="x" data-k="dweight" aria-label="Default title weight"><option value="300">Light</option><option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option><option value="800">Extrabold</option><option value="900">Black</option></select></div>
+        <div class="prow typo"><span class="pl">Line height</span><input type="range" data-s="x" data-k="dlh" min="0.8" max="2" step="0.05" aria-label="Default title line height"><input class="v num" inputmode="decimal" aria-label="Default title line height value"></div>
+        <div class="prow typo"><span class="pl">Letter spacing</span><input type="range" data-s="x" data-k="dls" min="-0.1" max="0.3" step="0.005" aria-label="Default title letter spacing"><input class="v num" inputmode="decimal" aria-label="Default title letter spacing value"></div>
+        <div class="prow font"><span class="pl">Subtitle</span><select data-s="x" data-k="dsubFont" aria-label="Default subtitle font"></select><select data-s="x" data-k="dsubWeight" aria-label="Default subtitle weight"><option value="300">Light</option><option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option><option value="800">Extrabold</option><option value="900">Black</option></select></div>
+        <div class="prow typo"><span class="pl">Line height</span><input type="range" data-s="x" data-k="dsubLh" min="0.8" max="2" step="0.05" aria-label="Default subtitle line height"><input class="v num" inputmode="decimal" aria-label="Default subtitle line height value"></div>
+        <div class="prow typo"><span class="pl">Letter spacing</span><input type="range" data-s="x" data-k="dsubLs" min="-0.1" max="0.3" step="0.005" aria-label="Default subtitle letter spacing"><input class="v num" inputmode="decimal" aria-label="Default subtitle letter spacing value"></div>
+        </div>
+        <div class="sec dlg">
+        <div class="ph">Font list</div>
+        <p class="note under">Built-in, Google and uploaded fonts.</p>
+        <div id="fontList" class="flist"></div>
+        <div class="prow add"><input type="text" id="gfName" placeholder="Google Fonts name, e.g. Manrope" aria-label="Google Fonts name" spellcheck="false"><button class="btn" id="gfAdd">Add</button></div>
+        <div class="btns"><button class="btn" id="fuBtn">Upload font file</button><input type="file" id="fuFile" accept=".ttf,.otf,.woff,.woff2,font/*" hidden></div>
+        <p class="note after">Added fonts appear in the title and subtitle font pickers. Upload formats: TTF, OTF, WOFF, WOFF2, up to 10 MB. Uploaded files are stored on this device.</p>
+        </div>
+      </div>
+      <div class="sec dlg" role="tabpanel" id="spAi" data-sp="ai" aria-labelledby="stAi">
+        <div class="prow key"><span class="pl">OpenAI key</span><input type="password" id="keyOpenai" autocomplete="off" spellcheck="false" placeholder="sk-…" aria-label="OpenAI API key"></div>
+        <div class="prow key"><span class="pl">Google key</span><input type="password" id="keyGoogle" autocomplete="off" spellcheck="false" placeholder="AIza… (Gemini / Nano Banana)" aria-label="Google Gemini API key"></div>
+        <p class="note after" id="keysNote">Keys are stored only on this device. Requests go straight from the desktop app to OpenAI or Google and are billed to your account.</p>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="bugov" id="ask" hidden>
+  <div class="bugdlg narrow" role="alertdialog" aria-modal="true" aria-labelledby="askT" aria-describedby="askD">
+    <div class="ph ask-h"><span id="askT" class="dlg-t"></span></div>
+    <p class="note" id="askD"></p>
+    <div class="btns ask-btns"><button class="btn" id="askNo">Cancel</button><button class="btn blue" id="askYes"></button></div>
+  </div>
+</div>
+<div class="aiov" id="ai" hidden role="dialog" aria-modal="true" aria-label="AI image">
+  <div class="aitop">
+    <b>AI image</b>
+    <span class="grow"></span>
+    <button class="btn blue" id="aiUse" disabled>Use this image</button>
+    <button class="btn" id="aiClose">Close</button>
+  </div>
+  <div class="aimain">
+    <div class="aistage">
+      <img id="aiPrev" alt="Selected image" hidden>
+      <div id="aiEmpty" class="aiempty"><svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="8" width="30" height="24" rx="4"/><circle cx="14" cy="16" r="3"/><path d="m5 28 9-8 7 6 5-4 9 8"/><path d="M31 3v6M28 6h6"/></svg><b>No images yet</b><span>Describe an image below and press Generate. It will appear here and in History.</span></div>
+      <div class="aidock">
+        <div id="aiBusy" class="aibusy" hidden role="status"><span class="spin"></span><span id="aiBusyT">Generating…</span></div>
+        <div class="aibox">
+          <div class="seg aitabs" role="tablist"><button data-ai="edit" aria-pressed="false">Edit image</button><button data-ai="gen" aria-pressed="true">Generate new image</button></div>
+          <div class="airow">
+            <div id="aiSrcBox" class="aisrc" hidden><img id="aiSrcImg" alt="Image being edited"></div>
+            <textarea id="aiPrompt" rows="2" placeholder="Describe the image…" aria-label="Prompt"></textarea>
+          </div>
+          <div class="aictl">
+            <select id="aiModel" aria-label="Model"></select>
+            <select id="aiShape" aria-label="Shape"><option value="square">Square</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select>
+            <span class="aiprice" id="aiPrice"></span>
+            <button class="btn blue" id="aiGo">Generate</button>
+          </div>
+        </div>
+        <p class="aihint" id="aiNote" hidden></p>
+        <p class="aihint" id="aiDesk" hidden>AI generation is not available.</p>
+        <p class="aihint" id="aiHint">⌘/Ctrl+Enter to run · Click an image in History to edit it · Use this image replaces the background</p>
+      </div>
+    </div>
+    <div class="rsz" id="rszA" role="separator" aria-orientation="vertical" aria-label="Resize history" title="Drag to resize · double-click to reset"></div>
+    <aside class="aiside"><div class="ph">History <small id="aiHistSize"></small></div><div id="aiHist" class="aihist"></div><p class="note" id="aiHistEmpty">Backgrounds and generations appear here, newest first. Click one to preview it.</p></aside>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="dtoast" id="dtoast" role="status" aria-live="polite"><span class="spin" id="dtoastS" aria-hidden="true"></span><span id="dtoastT"></span><button class="dtbtn" id="dtoastBtn">Show folder</button></div>
+<div class="ov" id="ov"><div><img id="ovImg" alt="Preview"><p>Press and hold the image to save it. Tap outside to close.</p></div></div>
+
+<script src="native.js"></script>
+<script src="app.js"></script>
+<script src="selftest.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+---
+created: 2026-11-29
+updated: 2026-11-30
+---
+# Glossary
+
+| Term | User says | Meaning | Code / docs |
+|---|---|---|---|
+| frame | превью, картинка, фрейм | one output format on the canvas (e.g. Instagram · Post 1080×1080) | `app.js` `F`, `.frame` |
+| network | сеть, соцсеть, лейбл сети | a group of frames for one social network; its row label selects them all | `.rlbl`, `#nets` |
+| marquee | рамка, выделять рамкой | drag on empty canvas to select frames | `marqMove` in `app.js` |
+| export toast | тост, тост экспорта | bottom toast with progress, then the result and Show folder | `.dtoast`, `dtShow` |
+| export footer | кнопка экспорта в футере, подложка | export button pinned to the bottom of the inspector | `.xfoot` |
+| save folder | папка, локация папки | where exports are written | `X.folder`, `pick_folder` |
+| line height | line height, межстрочный | title / subtitle line box as % of the font size (`G.lh`, `G.subLh`; defaults `X.dlh`, `X.dsubLh`) | `drawNow` in `app.js` |
+| letter spacing | letter spacing, трекинг | extra space between letters as % of the font size, may be negative (`G.ls`, `G.subLs`; defaults `X.dls`, `X.dsubLs`) | `ctx.letterSpacing` in `drawNow` |
+| font list | список шрифтов | Settings → Fonts section listing built-in, Google and uploaded fonts, with adding by Google name and uploading files | `#fontList`, `renderFonts` |
+| artifact | артефакт | the Claude artifact the app came from; gone, kept only as history | `context/archive/artifact-v120.html` |
+| self-test | — | background check of the real app window | `scripts/selftest.sh`, [testing.md](testing.md) |

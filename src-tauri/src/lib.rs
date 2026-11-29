@@ -1,0 +1,599 @@
+//! Native side of Social Previews. The page (src/) is the editor, which started
+//! as a Claude artifact; everything it needs from the system goes through these
+//! commands: files in the save folder, the folder picker, Finder, mail, the
+//! Keychain and the HTTP requests to OpenAI and Google.
+
+use base64::Engine;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::{Emitter, Manager};
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_window_state::StateFlags;
+
+const KEYCHAIN_SERVICE: &str = "social-previews";
+const PROVIDERS: [&str; 2] = ["openai", "google"];
+
+fn home() -> PathBuf {
+    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"))
+}
+
+/// `~/x` and `~` resolve against the home folder; anything else is taken as given.
+fn expand(p: &str) -> PathBuf {
+    if p == "~" {
+        home()
+    } else if let Some(rest) = p.strip_prefix("~/") {
+        home().join(rest)
+    } else {
+        PathBuf::from(p)
+    }
+}
+
+fn err<E: std::fmt::Display>(e: E) -> String {
+    e.to_string()
+}
+
+/// Header values must be ASCII, so the page sends paths percent-encoded.
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn header_path(req: &tauri::ipc::Request, name: &str) -> Result<String, String> {
+    let v = req
+        .headers()
+        .get(name)
+        .ok_or_else(|| format!("EINVAL: missing {name}"))?
+        .to_str()
+        .map_err(err)?;
+    Ok(percent_decode(v))
+}
+
+fn raw_body(req: &tauri::ipc::Request) -> Result<Vec<u8>, String> {
+    match req.body() {
+        tauri::ipc::InvokeBody::Raw(b) => Ok(b.clone()),
+        _ => Err("EINVAL: expected raw bytes".into()),
+    }
+}
+
+// ---------- files ----------
+
+#[tauri::command]
+fn home_dir() -> String {
+    home().to_string_lossy().into_owned()
+}
+
+#[tauri::command]
+fn fs_mkdir(path: String) -> Result<(), String> {
+    std::fs::create_dir_all(expand(&path)).map_err(err)
+}
+
+#[tauri::command]
+fn fs_exists(path: String) -> bool {
+    expand(&path).exists()
+}
+
+/// Bytes arrive as the raw request body; the path in the `x-path` header.
+#[tauri::command]
+fn fs_write(request: tauri::ipc::Request) -> Result<(), String> {
+    let path = expand(&header_path(&request, "x-path")?);
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(err)?;
+    }
+    std::fs::write(&path, raw_body(&request)?).map_err(err)
+}
+
+/// What a browser download does: the file lands in ~/Downloads under a free name.
+#[tauri::command]
+fn save_download(request: tauri::ipc::Request) -> Result<String, String> {
+    let name = header_path(&request, "x-name")?;
+    let name = Path::new(&name)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "download".into());
+    let dir = home().join("Downloads");
+    std::fs::create_dir_all(&dir).map_err(err)?;
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((s, e)) if !s.is_empty() => (s.to_string(), format!(".{e}")),
+        _ => (name.clone(), String::new()),
+    };
+    let mut path = dir.join(&name);
+    let mut n = 1;
+    while path.exists() {
+        n += 1;
+        path = dir.join(format!("{stem} {n}{ext}"));
+    }
+    std::fs::write(&path, raw_body(&request)?).map_err(err)?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+// ---------- Finder, mail, folder picker ----------
+
+/// Opens the folder in Finder (with `file` selected when given) and brings
+/// Finder to the front: macOS keeps it behind this app otherwise.
+#[tauri::command]
+fn reveal(path: String, file: Option<String>) -> Result<(), String> {
+    let dir = expand(&path);
+    let status = match file {
+        Some(f) => Command::new("open").arg("-R").arg(dir.join(f)).status(),
+        None => Command::new("open").arg(&dir).status(),
+    }
+    .map_err(err)?;
+    if !status.success() {
+        return Err(format!("ENOENT: cannot open {}", dir.display()));
+    }
+    let _ = Command::new("open").args(["-a", "Finder"]).status();
+    Ok(())
+}
+
+/// Only `mailto:` links: the bug report opens the user's mail app.
+#[tauri::command]
+fn open_mail(url: String) -> Result<(), String> {
+    if !url.starts_with("mailto:") {
+        return Err("EINVAL: only mailto links".into());
+    }
+    Command::new("open").arg(url).status().map_err(err).map(|_| ())
+}
+
+#[tauri::command]
+async fn pick_folder(app: tauri::AppHandle, start: Option<String>) -> Option<String> {
+    let mut d = app.dialog().file().set_title("Save previews to");
+    if let Some(s) = start {
+        let p = expand(&s);
+        if p.is_dir() {
+            d = d.set_directory(p);
+        }
+    }
+    d.blocking_pick_folder()
+        .and_then(|f| f.into_path().ok())
+        .map(|p| p.to_string_lossy().into_owned())
+}
+
+// ---------- API keys (Keychain) ----------
+
+fn entry(provider: &str) -> Result<keyring::Entry, String> {
+    if !PROVIDERS.contains(&provider) {
+        return Err("EINVAL: unknown provider".into());
+    }
+    keyring::Entry::new(KEYCHAIN_SERVICE, provider).map_err(err)
+}
+
+fn key_of(provider: &str) -> Option<String> {
+    entry(provider).ok()?.get_password().ok().filter(|k| !k.is_empty())
+}
+
+#[derive(Serialize)]
+struct KeyStatus {
+    openai: bool,
+    google: bool,
+}
+
+/// Whether a Keychain item exists, read by its attributes only (`security` without `-w`):
+/// macOS asks for a password only when the secret itself is read, which happens on an AI request.
+fn key_exists(provider: &str) -> bool {
+    Command::new("security")
+        .args(["find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", provider])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+/// Which providers have a key. The keys themselves never leave this process.
+/// A self-test run never touches the Keychain.
+#[tauri::command]
+fn key_status() -> KeyStatus {
+    if selftest_out().is_some() {
+        return KeyStatus { openai: false, google: false };
+    }
+    KeyStatus { openai: key_exists("openai"), google: key_exists("google") }
+}
+
+/// The same rule the page checks before sending: 8–300 characters of letters, digits and `_-.:`.
+fn key_ok(v: &str) -> bool {
+    (8..=300).contains(&v.len()) && v.chars().all(|c| c.is_ascii_alphanumeric() || "_-.:".contains(c))
+}
+
+/// An empty value removes the key.
+#[tauri::command]
+fn key_set(provider: String, value: String) -> Result<(), String> {
+    if selftest_out().is_some() {
+        return Err("EPERM: no Keychain in a self-test".into());
+    }
+    let e = entry(&provider)?;
+    let v = value.trim();
+    if v.is_empty() {
+        return match e.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(x) => Err(err(x)),
+        };
+    }
+    if !key_ok(v) {
+        return Err("EINVAL: that does not look like an API key".into());
+    }
+    e.set_password(v).map_err(err)
+}
+
+// ---------- AI requests ----------
+
+#[derive(Deserialize)]
+struct FormPart {
+    name: String,
+    text: Option<String>,
+    /// base64 PNG
+    png: Option<String>,
+}
+
+/// A key may only go to its own provider's API.
+fn url_allowed(provider: &str, url: &str) -> Result<(), String> {
+    let host = match provider {
+        "openai" => "https://api.openai.com/",
+        "google" => "https://generativelanguage.googleapis.com/",
+        _ => return Err("EINVAL: unknown provider".into()),
+    };
+    if url.starts_with(host) {
+        Ok(())
+    } else {
+        Err("EINVAL: URL is not on the provider's API".into())
+    }
+}
+
+/// POSTs to the provider with its key attached here. The URL must belong to
+/// that provider, so a key can only ever reach its own API.
+#[tauri::command]
+async fn ai_request(
+    provider: String,
+    url: String,
+    json: Option<serde_json::Value>,
+    form: Option<Vec<FormPart>>,
+) -> Result<serde_json::Value, String> {
+    url_allowed(&provider, &url)?;
+    if selftest_out().is_some() {
+        return Err("EPERM: no Keychain in a self-test".into());
+    }
+    let key = key_of(&provider).ok_or("Add an API key in Settings")?;
+    // no redirects: a custom auth header (Google's x-goog-api-key) would follow one to any host
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(300))
+        .build()
+        .map_err(err)?;
+    let mut rb = client.post(&url);
+    rb = if provider == "openai" {
+        rb.bearer_auth(&key)
+    } else {
+        rb.header("x-goog-api-key", &key)
+    };
+    if let Some(parts) = form {
+        let mut f = reqwest::multipart::Form::new();
+        for p in parts {
+            if let Some(b64) = p.png {
+                let bytes = base64::engine::general_purpose::STANDARD.decode(b64).map_err(err)?;
+                let part = reqwest::multipart::Part::bytes(bytes)
+                    .file_name(format!("{}.png", p.name))
+                    .mime_str("image/png")
+                    .map_err(err)?;
+                f = f.part(p.name, part);
+            } else {
+                f = f.text(p.name, p.text.unwrap_or_default());
+            }
+        }
+        rb = rb.multipart(f);
+    } else if let Some(j) = json {
+        rb = rb.json(&j);
+    }
+    let res = rb.send().await.map_err(|e| format!("Network error: {e}"))?;
+    let code = res.status();
+    let body = res.text().await.map_err(err)?;
+    let data: Option<serde_json::Value> = serde_json::from_str(&body).ok();
+    if !code.is_success() {
+        let msg = data
+            .as_ref()
+            .and_then(|d| d.get("error"))
+            .and_then(|e| e.get("message").or_else(|| e.get("status")))
+            .and_then(|m| m.as_str())
+            .map(String::from)
+            .unwrap_or_else(|| format!("HTTP {}", code.as_u16()));
+        return Err(msg);
+    }
+    data.ok_or_else(|| "The provider returned no JSON".into())
+}
+
+// ---------- about ----------
+
+#[derive(Serialize)]
+struct AppInfo {
+    version: String,
+    build: String,
+}
+
+/// Version from tauri.conf.json and the build number stamped by build.rs (Settings → General).
+#[tauri::command]
+fn app_info(app: tauri::AppHandle) -> AppInfo {
+    AppInfo { version: app.package_info().version.to_string(), build: env!("SP_BUILD").to_string() }
+}
+
+// ---------- updates ----------
+
+/// Checks GitHub Releases (`plugins.updater` in tauri.conf.json) a few seconds after launch, so
+/// the page is listening. A newer signed version is downloaded, installed over this app and the
+/// app restarts into it; the page shows "Updating to x…" meanwhile. No update or no network: nothing.
+fn check_for_update(app: tauri::AppHandle) {
+    use tauri_plugin_updater::UpdaterExt;
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        tauri::async_runtime::block_on(async move {
+            let Ok(updater) = app.updater() else { return };
+            let Ok(Some(update)) = updater.check().await else { return };
+            let _ = app.emit("update", update.version.clone());
+            match update.download_and_install(|_, _| {}, || {}).await {
+                Ok(()) => app.restart(),
+                Err(e) => {
+                    let _ = app.emit("update-failed", e.to_string());
+                }
+            }
+        });
+    });
+}
+
+// ---------- window colours ----------
+
+/// What the window shows where the page has not painted yet (while resizing, before load):
+/// the page's own background. Must match the `--canvas` token in src/app.css.
+const CANVAS_LIGHT: tauri::window::Color = tauri::window::Color(0xf5, 0xf5, 0xf5, 0xff);
+const CANVAS_DARK: tauri::window::Color = tauri::window::Color(0x1e, 0x1e, 0x1e, 0xff);
+
+/// The page reports its theme: `theme` "light" | "dark" forces the title bar, `None` follows the
+/// system; `rgb` is the page's computed background, so the window behind it never shows white.
+#[tauri::command]
+fn set_window_theme(window: tauri::WebviewWindow, theme: Option<String>, rgb: Option<[u8; 3]>) -> Result<(), String> {
+    let t = match theme.as_deref() {
+        Some("dark") => Some(tauri::Theme::Dark),
+        Some("light") => Some(tauri::Theme::Light),
+        _ => None,
+    };
+    window.set_theme(t).map_err(err)?;
+    let color = match rgb {
+        Some([r, g, b]) => tauri::window::Color(r, g, b, 0xff),
+        None => match window.theme().map_err(err)? {
+            tauri::Theme::Dark => CANVAS_DARK,
+            _ => CANVAS_LIGHT,
+        },
+    };
+    window.set_background_color(Some(color)).map_err(err)
+}
+
+// ---------- background self-test (docs/testing.md) ----------
+
+/// The report path when started with SP_SELFTEST_OUT; `None` on a normal launch.
+fn selftest_out() -> Option<String> {
+    std::env::var("SP_SELFTEST_OUT").ok().filter(|p| !p.is_empty())
+}
+
+#[tauri::command]
+fn selftest_target() -> Option<String> {
+    selftest_out()
+}
+
+/// Progress lines from src/selftest.js, printed to the test log.
+#[tauri::command]
+fn selftest_log(m: String) {
+    if selftest_out().is_some() {
+        eprintln!("selftest: {m}");
+    }
+}
+
+#[tauri::command]
+fn selftest_done(app: tauri::AppHandle, report: String) -> Result<(), String> {
+    let out = selftest_out().ok_or("EINVAL: not in self-test")?;
+    std::fs::write(out, report).map_err(err)?;
+    app.exit(0);
+    Ok(())
+}
+
+/// Turns off WKWebView's window-occlusion check (`_setWindowOcclusionDetectionEnabled:`,
+/// a private WebKit setting), so the self-test page keeps running in a window nobody sees.
+/// Only the self-test calls it; called through the Objective-C runtime to need no extra crate.
+#[cfg(target_os = "macos")]
+fn keep_page_running(w: &tauri::WebviewWindow) {
+    use std::ffi::{c_char, c_void};
+    #[link(name = "objc")]
+    extern "C" {
+        fn sel_registerName(name: *const c_char) -> *const c_void;
+        fn objc_msgSend();
+    }
+    let _ = w.with_webview(|wv| unsafe {
+        let view = wv.inner();
+        if view.is_null() {
+            return;
+        }
+        let responds: extern "C" fn(*mut c_void, *const c_void, *const c_void) -> bool =
+            std::mem::transmute(objc_msgSend as *const ());
+        let set: extern "C" fn(*mut c_void, *const c_void, bool) = std::mem::transmute(objc_msgSend as *const ());
+        let sel = sel_registerName(c"_setWindowOcclusionDetectionEnabled:".as_ptr());
+        if responds(view, sel_registerName(c"respondsToSelector:".as_ptr()), sel) {
+            set(view, sel, false);
+        }
+    });
+}
+
+// ---------- app ----------
+
+/// The standard macOS menus, except Undo and Redo: the predefined items would
+/// send undo: to the web view and the page would never hear ⌘Z, so these two
+/// are plain items that tell the page, which decides (text field or canvas).
+fn menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let name = "Social Previews";
+    let app_menu = Submenu::with_items(
+        app,
+        name,
+        true,
+        &[
+            &PredefinedMenuItem::about(app, Some(&format!("About {name}")), None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::services(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::hide(app, None)?,
+            &PredefinedMenuItem::hide_others(app, None)?,
+            &PredefinedMenuItem::show_all(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::quit(app, None)?,
+        ],
+    )?;
+    let edit = Submenu::with_items(
+        app,
+        "Edit",
+        true,
+        &[
+            &MenuItem::with_id(app, "undo", "Undo", true, Some("CmdOrCtrl+Z"))?,
+            &MenuItem::with_id(app, "redo", "Redo", true, Some("CmdOrCtrl+Shift+Z"))?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::cut(app, None)?,
+            &PredefinedMenuItem::copy(app, None)?,
+            &PredefinedMenuItem::paste(app, None)?,
+            &PredefinedMenuItem::select_all(app, None)?,
+        ],
+    )?;
+    let window = Submenu::with_items(
+        app,
+        "Window",
+        true,
+        &[
+            &PredefinedMenuItem::minimize(app, None)?,
+            &PredefinedMenuItem::maximize(app, None)?,
+            &PredefinedMenuItem::fullscreen(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::close_window(app, None)?,
+        ],
+    )?;
+    Menu::with_items(app, &[&app_menu, &edit, &window])
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let mut builder = tauri::Builder::default();
+    // size and place come back; visibility does not (setup shows the window). A self-test run neither
+    // restores nor saves them, so it never overwrites the user's window
+    if selftest_out().is_none() {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+        builder = builder.plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
+                .build(),
+        );
+    }
+    builder
+        .plugin(tauri_plugin_dialog::init())
+        .menu(menu)
+        .setup(|app| {
+            let Some(w) = app.get_webview_window("main") else { return Ok(()) };
+            // the system theme's background until the page reports its own (set_window_theme)
+            let dark = matches!(w.theme(), Ok(tauri::Theme::Dark));
+            w.set_background_color(Some(if dark { CANVAS_DARK } else { CANVAS_LIGHT }))?;
+            if selftest_out().is_some() {
+                // a test run never takes the screen or focus: no Dock icon, no focus
+                #[cfg(target_os = "macos")]
+                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                // WebKit runs no page script in a window that was never shown, so the window is shown
+                // under every other window, unfocusable and click-through
+                w.set_always_on_bottom(true)?;
+                w.set_focusable(false)?;
+                w.set_ignore_cursor_events(true)?;
+                w.show()?;
+                // WebKit also pauses a page whose window it counts as covered
+                #[cfg(target_os = "macos")]
+                keep_page_running(&w);
+            } else {
+                w.show()?;
+                w.set_focus()?;
+                check_for_update(app.handle().clone());
+            }
+            Ok(())
+        })
+        .on_page_load(|_, p| {
+            if selftest_out().is_some() {
+                eprintln!("selftest: page {:?}", p.event());
+            }
+        })
+        .on_menu_event(|app, e| {
+            let id = e.id().as_ref();
+            if id == "undo" || id == "redo" {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.emit("menu", id);
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            home_dir,
+            fs_mkdir,
+            fs_exists,
+            fs_write,
+            save_download,
+            reveal,
+            open_mail,
+            pick_folder,
+            key_status,
+            key_set,
+            ai_request,
+            app_info,
+            set_window_theme,
+            selftest_target,
+            selftest_log,
+            selftest_done
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Social Previews");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decodes_percent_encoded_paths() {
+        assert_eq!(percent_decode("~%2FDownloads%2F%C3%BC%20x.png"), "~/Downloads/ü x.png");
+        assert_eq!(percent_decode("100%"), "100%");
+        assert_eq!(percent_decode("a%zzb"), "a%zzb");
+    }
+
+    #[test]
+    fn expands_home() {
+        let h = home();
+        assert_eq!(expand("~"), h);
+        assert_eq!(expand("~/Pictures/x"), h.join("Pictures/x"));
+        assert_eq!(expand("/tmp/x"), PathBuf::from("/tmp/x"));
+        assert_eq!(expand("~user/x"), PathBuf::from("~user/x"));
+    }
+
+    #[test]
+    fn checks_keys() {
+        assert!(key_ok("sk-proj-abc_DEF.123:x"));
+        assert!(!key_ok("short"));
+        assert!(!key_ok("has space in it"));
+        assert!(!key_ok(&"a".repeat(301)));
+    }
+
+    #[test]
+    fn keys_reach_only_their_provider() {
+        assert!(url_allowed("openai", "https://api.openai.com/v1/images/generations").is_ok());
+        assert!(url_allowed("google", "https://generativelanguage.googleapis.com/v1beta/models/x:generateContent").is_ok());
+        assert!(url_allowed("openai", "https://generativelanguage.googleapis.com/v1beta").is_err());
+        assert!(url_allowed("openai", "https://api.openai.com.evil.example/v1").is_err());
+        assert!(url_allowed("other", "https://api.openai.com/").is_err());
+    }
+}
