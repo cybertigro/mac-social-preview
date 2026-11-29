@@ -75,6 +75,7 @@
         <div class="prow wide"><span class="pl">Font</span><select data-s="g" data-k="font" aria-label="Title font"></select></div>
         <div class="prow wide"><span class="pl">Weight</span><select data-s="g" data-k="weight" aria-label="Title weight"><option value="300">Light</option><option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option><option value="800">Extrabold</option><option value="900">Black</option></select></div>
         <div class="prow"><span class="pl">Size</span><input type="range" data-s="g" data-k="size" min="0" max="1.6" step="0.05" aria-label="Title size"><input class="v num" inputmode="decimal" aria-label="Value"></div>
+        <div class="prow wide"><span class="pl">Align</span><div class="seg" data-s="g" data-k="align" aria-label="Title align"><button data-v="left" aria-label="Align left" title="Left"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 3h12M2 7h8M2 11h10"/></svg></button><button data-v="center" aria-label="Align center" title="Center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 3h12M4 7h8M3 11h10"/></svg></button><button data-v="right" aria-label="Align right" title="Right"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 3h12M6 7h8M4 11h10"/></svg></button></div></div>
         <div class="prow typo"><span class="pl">Line height</span><input type="range" data-s="g" data-k="lh" min="0.8" max="2" step="0.05" aria-label="Title line height"><input class="v num" inputmode="decimal" aria-label="Title line height value"></div>
         <div class="prow typo"><span class="pl">Letter spacing</span><input type="range" data-s="g" data-k="ls" min="-0.1" max="0.3" step="0.005" aria-label="Title letter spacing"><input class="v num" inputmode="decimal" aria-label="Title letter spacing value"></div>
         <div class="prow wide"><span class="pl">Color</span><div class="cp"><label class="sw" title="Pick color"><input type="color" data-s="g" data-k="color" aria-label="Title color"><i></i></label><input class="hex" data-s="g" data-hk="color" maxlength="7" spellcheck="false" aria-label="Title hex"><span class="opw"><input class="op" data-s="g" data-ok="colorO" inputmode="decimal" aria-label="Title opacity"><span>%</span></span></div></div>
@@ -84,6 +85,7 @@
         <div class="prow wide"><span class="pl">Font</span><select data-s="g" data-k="subFont" aria-label="Subtitle font"></select></div>
         <div class="prow wide"><span class="pl">Weight</span><select data-s="g" data-k="subWeight" aria-label="Subtitle weight"><option value="300">Light</option><option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option><option value="800">Extrabold</option><option value="900">Black</option></select></div>
         <div class="prow"><span class="pl">Size</span><input type="range" data-s="g" data-k="subSize" min="0" max="2" step="0.05" aria-label="Subtitle size"><input class="v num" inputmode="decimal" aria-label="Value"></div>
+        <div class="prow wide"><span class="pl">Align</span><div class="seg" data-s="g" data-k="subAlign" aria-label="Subtitle align"><button data-v="left" aria-label="Align left" title="Left"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 3h12M2 7h8M2 11h10"/></svg></button><button data-v="center" aria-label="Align center" title="Center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 3h12M4 7h8M3 11h10"/></svg></button><button data-v="right" aria-label="Align right" title="Right"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 3h12M6 7h8M4 11h10"/></svg></button></div></div>
         <div class="prow typo"><span class="pl">Line height</span><input type="range" data-s="g" data-k="subLh" min="0.8" max="2" step="0.05" aria-label="Subtitle line height"><input class="v num" inputmode="decimal" aria-label="Subtitle line height value"></div>
         <div class="prow typo"><span class="pl">Letter spacing</span><input type="range" data-s="g" data-k="subLs" min="-0.1" max="0.3" step="0.005" aria-label="Subtitle letter spacing"><input class="v num" inputmode="decimal" aria-label="Subtitle letter spacing value"></div>
         <div class="prow wide"><span class="pl">Color</span><div class="cp"><label class="sw" title="Pick color"><input type="color" data-s="g" data-k="subColor" aria-label="Subtitle color"><i></i></label><input class="hex" data-s="g" data-hk="subColor" maxlength="7" spellcheck="false" aria-label="Subtitle hex"><span class="opw"><input class="op" data-s="g" data-ok="subColorO" inputmode="decimal" aria-label="Subtitle opacity"><span>%</span></span></div></div>
@@ -147,26 +149,39 @@
       <div class="seg settabs" role="tablist" aria-label="Settings sections"><button role="tab" id="stGeneral" data-st="general" aria-controls="spGeneral">General</button><button role="tab" id="stFonts" data-st="fonts" aria-controls="spFonts">Fonts</button><button role="tab" id="stAi" data-st="ai" aria-controls="spAi">AI</button></div>
     </div>
     <div class="setpanes">
-      <div class="sec dlg" role="tabpanel" id="spGeneral" data-sp="general" aria-labelledby="stGeneral">
-        <div class="prow wide"><span class="pl">Theme</span><div class="seg" data-s="x" data-k="theme"><button data-v="auto">Auto</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div></div>
-        <p class="note after">Auto follows the system.</p>
-        <div class="prow wide about"><span class="pl">Version</span><span class="v" id="appVersion">—</span></div>
-        <div class="prow wide about"><span class="pl">Build</span><span class="v" id="appBuild">—</span></div>
-      <div id="updRows">
-      <div class="prow wide"><span class="pl">Updates</span><label class="chk"><input type="checkbox" data-s="x" data-k="autoUpdate"> Check automatically after launch</label></div>
-      <div class="btns"><button class="btn" id="updCheck">Check for updates</button><button class="btn blue" id="updGo" hidden></button></div>
-      <p class="note after" id="updNote" aria-live="polite"></p>
-      </div>
-      <p class="note after" id="devNote" hidden>Dev build: it does not update itself. Updates come to the Social Previews app installed from releases.</p>
+      <div class="spane" role="tabpanel" id="spGeneral" data-sp="general" aria-labelledby="stGeneral">
+        <div class="sec dlg">
+          <div class="ph">Appearance</div>
+          <div class="prow wide"><span class="pl">Theme</span><div class="seg" data-s="x" data-k="theme"><button data-v="auto">Auto</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div></div>
+          <p class="note after">Auto follows the system.</p>
+        </div>
+        <div class="sec dlg">
+          <div class="ph">Hints</div>
+          <div class="prow tog"><span class="pl">Hide hints</span><label class="switch"><input type="checkbox" data-s="x" data-k="hideHints" aria-label="Hide hints"><span aria-hidden="true"></span></label></div>
+          <p class="note after">The line at the bottom of the canvas that explains what the pointer is over.</p>
+        </div>
+        <div class="sec dlg">
+          <div class="ph">Version</div>
+          <div class="prow wide about"><span class="pl">Version</span><div class="vrow"><span class="v" id="appVersion">—</span><button class="btn" id="updCheck">Check for updates</button></div></div>
+          <div class="prow wide about"><span class="pl">Build</span><span class="v" id="appBuild">—</span></div>
+          <div id="updRows">
+            <div class="prow tog"><span class="pl">Check automatically after launch</span><label class="switch"><input type="checkbox" data-s="x" data-k="autoUpdate" aria-label="Check for updates automatically after launch"><span aria-hidden="true"></span></label></div>
+            <p class="note after" id="updNote" aria-live="polite"></p>
+            <div class="btns end"><button class="btn blue" id="updGo" hidden></button></div>
+          </div>
+          <p class="note after" id="devNote" hidden>Dev build: it does not update itself. Updates come to the Social Previews app installed from releases.</p>
+        </div>
       </div>
       <div class="spane" role="tabpanel" id="spFonts" data-sp="fonts" aria-labelledby="stFonts">
         <div class="sec dlg">
         <div class="ph">Defaults</div>
         <p class="note under">Used by “Reset to defaults”.</p>
         <div class="prow font"><span class="pl">Title</span><select data-s="x" data-k="dfont" aria-label="Default title font"></select><select data-s="x" data-k="dweight" aria-label="Default title weight"><option value="300">Light</option><option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option><option value="800">Extrabold</option><option value="900">Black</option></select></div>
+        <div class="prow typo"><span class="pl">Size</span><input type="range" data-s="x" data-k="dsize" min="0" max="1.6" step="0.05" aria-label="Default title size"><input class="v num" inputmode="decimal" aria-label="Default title size value"></div>
         <div class="prow typo"><span class="pl">Line height</span><input type="range" data-s="x" data-k="dlh" min="0.8" max="2" step="0.05" aria-label="Default title line height"><input class="v num" inputmode="decimal" aria-label="Default title line height value"></div>
         <div class="prow typo"><span class="pl">Letter spacing</span><input type="range" data-s="x" data-k="dls" min="-0.1" max="0.3" step="0.005" aria-label="Default title letter spacing"><input class="v num" inputmode="decimal" aria-label="Default title letter spacing value"></div>
         <div class="prow font"><span class="pl">Subtitle</span><select data-s="x" data-k="dsubFont" aria-label="Default subtitle font"></select><select data-s="x" data-k="dsubWeight" aria-label="Default subtitle weight"><option value="300">Light</option><option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option><option value="800">Extrabold</option><option value="900">Black</option></select></div>
+        <div class="prow typo"><span class="pl">Size</span><input type="range" data-s="x" data-k="dsubSize" min="0" max="2" step="0.05" aria-label="Default subtitle size"><input class="v num" inputmode="decimal" aria-label="Default subtitle size value"></div>
         <div class="prow typo"><span class="pl">Line height</span><input type="range" data-s="x" data-k="dsubLh" min="0.8" max="2" step="0.05" aria-label="Default subtitle line height"><input class="v num" inputmode="decimal" aria-label="Default subtitle line height value"></div>
         <div class="prow typo"><span class="pl">Letter spacing</span><input type="range" data-s="x" data-k="dsubLs" min="-0.1" max="0.3" step="0.005" aria-label="Default subtitle letter spacing"><input class="v num" inputmode="decimal" aria-label="Default subtitle letter spacing value"></div>
         </div>

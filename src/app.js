@@ -13,17 +13,17 @@ const F=[
   {id:'telegram',net:'Telegram',label:'Post',w:1280,h:1024}
 ].map(f=>({...f,name:`${f.net} · ${f.label}`}));
 const ALIAS={stories:'instagram-story','facebook-linkedin':'facebook'};
-const DEF={title:'How we grew 3× in a year and what came of it',sub:'blog.example.com',font:'Inter',color:'#ffffff',size:1,subFont:'Inter',weight:'800',subWeight:'600',subSize:1,subColor:'#e6e6e6',colorO:1,subColorO:1,pos:'bottom',align:'left',gap:0.035,padT:0.07,padR:0.07,padB:0.07,padL:0.07,dim:0.65,shadow:true,lh:1.1,ls:0,subLh:1.3,subLs:0};
-const STYLE=['font','weight','subWeight','color','colorO','subColorO','size','subFont','subSize','subColor','pos','align','gap','padT','padR','padB','padL','dim','shadow','lh','ls','subLh','subLs'];
-const OVK=['title','size','subSize','pos','align','gap','padT','padR','padB','padL','dim','shadow'];
+const DEF={title:'How we grew 3× in a year and what came of it',sub:'blog.example.com',font:'Inter',color:'#ffffff',size:1,subFont:'Inter',weight:'800',subWeight:'600',subSize:1,subColor:'#e6e6e6',colorO:1,subColorO:1,pos:'bottom',align:'left',subAlign:'left',gap:0.035,padT:0.07,padR:0.07,padB:0.07,padL:0.07,dim:0.65,shadow:true,lh:1.1,ls:0,subLh:1.3,subLs:0};
+const STYLE=['font','weight','subWeight','color','colorO','subColorO','size','subFont','subSize','subColor','pos','align','subAlign','gap','padT','padR','padB','padL','dim','shadow','lh','ls','subLh','subLs'];
+const OVK=['title','size','subSize','pos','align','subAlign','gap','padT','padR','padB','padL','dim','shadow'];
 const PADS=[['padT','Top','T'],['padR','Right','R'],['padB','Bottom','B'],['padL','Left','L']];
-const XDEF={fmt:'jpg',q:0.92,folder:'',folderPicked:false,theme:'auto',scale:'1',sw:320,lw:220,aw:324,aiModel:'',aiShape:'square',left:false,gfonts:[],dfont:'Inter',dweight:'800',dsubFont:'Inter',dsubWeight:'600',dlh:1.1,dls:0,dsubLh:1.3,dsubLs:0,autoUpdate:true,order:[...new Set(F.map(f=>f.net))]};
+const XDEF={fmt:'jpg',q:0.92,folder:'',folderPicked:false,theme:'auto',scale:'1',sw:320,lw:220,aw:324,aiModel:'',aiShape:'square',left:false,gfonts:[],dfont:'Inter',dweight:'800',dsubFont:'Inter',dsubWeight:'600',dlh:1.1,dls:0,dsubLh:1.3,dsubLs:0,autoUpdate:true,hideHints:false,dsize:1,dsubSize:1,order:[...new Set(F.map(f=>f.net))]};
 const $=s=>document.querySelector(s);
 const side=$('#side'),vp=$('#vp'),world=$('#world');
 let G={...DEF},X={...XDEF},img=null,imgURL='',imgSig='',anim=null,sel=null,sels=[],downloads=null,desk=null;
 const V={z:1,px:0,py:0,touched:false};
 const cards=F.map(f=>({...f,z:1,x:0,y:0,ov:{},exp:{}}));
-const DMAP={font:'dfont',weight:'dweight',subFont:'dsubFont',subWeight:'dsubWeight',lh:'dlh',ls:'dls',subLh:'dsubLh',subLs:'dsubLs'};
+const DMAP={font:'dfont',weight:'dweight',subFont:'dsubFont',subWeight:'dsubWeight',size:'dsize',subSize:'dsubSize',lh:'dlh',ls:'dls',subLh:'dsubLh',subLs:'dsubLs'};
 // a default from Settings wins when set (a number counts even when it is 0)
 const defOf=k=>DMAP[k]&&(typeof X[DMAP[k]]==='number'||X[DMAP[k]])?X[DMAP[k]]:DEF[k];
 const EXK=['fmt','scale','q'];
@@ -32,7 +32,7 @@ const exLabel=c=>{const f=exOf(c,'fmt');return `${f.toUpperCase()} · ${exOf(c,'
 const eff=(c,k)=>c.ov[k]!==undefined?c.ov[k]:G[k];
 // line height and letter spacing as % of the font size (Figma's convention; typed values are % too)
 const fmtLh=v=>Math.round(v*100)+'%',fmtLs=v=>(Math.round(v*1000)/10)+'%';
-const fmtV={lh:fmtLh,subLh:fmtLh,dlh:fmtLh,dsubLh:fmtLh,ls:fmtLs,subLs:fmtLs,dls:fmtLs,dsubLs:fmtLs,gap:v=>(Math.round(v*1000)/10)+'%',size:v=>v<=0?'Off':Math.round(v*100)+'%',subSize:v=>v<=0?'Off':Math.round(v*100)+'%',dim:v=>Math.round(v*100)+'%',q:v=>Math.round(v*100)+'%'};
+const fmtV={lh:fmtLh,subLh:fmtLh,dlh:fmtLh,dsubLh:fmtLh,ls:fmtLs,subLs:fmtLs,dls:fmtLs,dsubLs:fmtLs,gap:v=>(Math.round(v*1000)/10)+'%',size:v=>v<=0?'Off':Math.round(v*100)+'%',subSize:v=>v<=0?'Off':Math.round(v*100)+'%',dsize:v=>v<=0?'Off':Math.round(v*100)+'%',dsubSize:v=>v<=0?'Off':Math.round(v*100)+'%',dim:v=>Math.round(v*100)+'%',q:v=>Math.round(v*100)+'%'};
 
 // layout: one row per network, in X.order
 const ROWS=[];
@@ -55,12 +55,13 @@ layout();
 // shared style controls for override (o) and global (g) scopes
 const shared=s=>{
   const tip=s==='o'?' title="Double-click to restore the global value"':'';
+  // alignment sits with its text: here for a frame's overrides, in Title style / Subtitle style for the global ones
+  const alignRow=(k,l)=>`<div class="prow wide" data-f="${k}"><span class="pl"${tip}>${l}</span><div class="seg" data-s="${s}" data-k="${k}"><button data-v="left" aria-label="Align left" title="Left"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 3h12M2 7h8M2 11h10"/></svg></button><button data-v="center" aria-label="Align center" title="Center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 3h12M4 7h8M3 11h10"/></svg></button><button data-v="right" aria-label="Align right" title="Right"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 3h12M6 7h8M4 11h10"/></svg></button></div></div>`;
   const range=(k,l,a,b,st)=>`<div class="prow" data-f="${k}"><span class="pl"${tip}>${l}</span><input type="range" data-s="${s}" data-k="${k}" min="${a}" max="${b}" step="${st}" aria-label="${l}"><input class="v num" inputmode="decimal" aria-label="${l} value"></div>`;
-  return (s==='o'?`<div class="prow full" data-f="title"><span class="pl"${tip}>Title text</span><textarea data-s="o" data-k="title" aria-label="Title text for this frame"></textarea></div>`+range('size','Title size',0,1.6,0.05)+range('subSize','Subtitle size',0,2,0.05):'')+`
-  <div class="prow wide" data-f="pos"><span class="pl"${tip}>Position</span><div class="seg" data-s="${s}" data-k="pos"><button data-v="top">Top</button><button data-v="center">Center</button><button data-v="bottom">Bottom</button></div></div>
-  <div class="prow wide" data-f="align"><span class="pl"${tip}>Align</span><div class="seg" data-s="${s}" data-k="align"><button data-v="left">Left</button><button data-v="center">Center</button><button data-v="right">Right</button></div></div>`+range('gap','Gap',0,0.15,0.005)+
+  return (s==='o'?`<div class="prow full" data-f="title"><span class="pl"${tip}>Title text</span><textarea data-s="o" data-k="title" aria-label="Title text for this frame"></textarea></div>`+range('size','Title size',0,1.6,0.05)+alignRow('align','Title align')+range('subSize','Subtitle size',0,2,0.05)+alignRow('subAlign','Subtitle align'):'')+`
+  <div class="prow wide" data-f="pos"><span class="pl"${tip}>Position</span><div class="seg" data-s="${s}" data-k="pos"><button data-v="top" aria-label="Position top" title="Top"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2" y="1.75" width="12" height="12.5" rx="2" stroke-width="1.2" opacity=".3"/><path d="M5 5h6"/></svg></button><button data-v="center" aria-label="Position center" title="Center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2" y="1.75" width="12" height="12.5" rx="2" stroke-width="1.2" opacity=".3"/><path d="M5 8h6"/></svg></button><button data-v="bottom" aria-label="Position bottom" title="Bottom"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2" y="1.75" width="12" height="12.5" rx="2" stroke-width="1.2" opacity=".3"/><path d="M5 11h6"/></svg></button></div></div>`+range('gap','Gap',0,0.15,0.005)+
   `<div class="prow wide" data-g="pad"><span class="pl"${tip}>Padding</span><div class="pads">${PADS.map(([k,n,a])=>`<label class="pcell" data-f="${k}" title="${n} padding, % of the short side${s==='o'?' · double-click the letter to restore':''}"><span>${a}</span><input class="pin" inputmode="decimal" data-s="${s}" data-pk="${k}" aria-label="${n} padding"></label>`).join('')}</div></div>`+range('dim','Overlay',0,1,0.05)+`
-  <div class="prow wide" data-f="shadow"><span class="pl"${tip}>Shadow</span><label class="chk"><input type="checkbox" data-s="${s}" data-k="shadow"> Text shadow</label></div>`;
+  <div class="prow tog" data-f="shadow"><span class="pl"${tip}>Text shadow</span><label class="switch"><input type="checkbox" data-s="${s}" data-k="shadow" aria-label="Text shadow"><span aria-hidden="true"></span></label></div>`;
 };
 $('#gShared').innerHTML=shared('g');$('#oShared').innerHTML=shared('o');
 
@@ -100,7 +101,7 @@ function drawNow(c,cv,k){
   const ctx=cv.getContext('2d'),W=c.w,H=c.h,m=Math.min(W,H);ctx.setTransform(k,0,0,k,0,0);
   ctx.shadowColor='transparent';ctx.fillStyle='#222';ctx.fillRect(0,0,W,H);
   if(img){const g=geom(c);ctx.drawImage(img,(W-g.dw)/2+c.x,(H-g.dh)/2+c.y,g.dw,g.dh)}
-  const dim=+eff(c,'dim'),pos=eff(c,'pos'),align=eff(c,'align');
+  const dim=+eff(c,'dim'),pos=eff(c,'pos'),align=eff(c,'align'),subAlign=eff(c,'subAlign');
   if(dim>0){
     if(pos==='center'){ctx.fillStyle=`rgba(0,0,0,${dim*.55})`;ctx.fillRect(0,0,W,H)}
     else{const top=pos==='top';const gr=ctx.createLinearGradient(0,top?0:H,0,top?H*.7:H*.3);gr.addColorStop(0,`rgba(0,0,0,${dim})`);gr.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=gr;ctx.fillRect(0,0,W,H)}
@@ -127,15 +128,17 @@ function drawNow(c,cv,k){
   const gap=subLines.length&&lines.length?m*+eff(c,'gap'):0;
   const block=lines.length*lh+subLines.length*slh+gap;
   let y=pos==='top'?pT:pos==='center'?pT+(H-pT-pB-block)/2:H-pB-block;
-  const ax=align==='center'?pL+maxW/2:align==='right'?W-pR:pL;ctx.textAlign=align==='center'||align==='right'?align:'left';ctx.textBaseline='top';
+  // title and subtitle are aligned each on its own (Title align, Subtitle align) within the same text width
+  const xOf=a=>a==='center'?pL+maxW/2:a==='right'?W-pR:pL,taOf=a=>a==='center'||a==='right'?a:'left';
+  const ax=xOf(align),sax=xOf(subAlign);ctx.textAlign=taOf(align);ctx.textBaseline='top';
   if(eff(c,'shadow')){ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=m*.02*k;ctx.shadowOffsetY=m*.004*k}
   // the canvas adds the spacing after the last letter too; shift right- and center-aligned lines back by it
-  const lsx=px=>align==='right'?px:align==='center'?px/2:0;
+  const lsx=(px,a=align)=>a==='right'?px:a==='center'?px/2:0;
   const tls=size*+G.ls;ctx.fillStyle=rgba(G.color,G.colorO);ctx.font=`${weight} ${size}px "${font}"`;ctx.letterSpacing=tls+'px';
   for(const l of lines){ctx.fillText(l,ax+lsx(tls),y+(lh-size)/2);y+=lh}
   if(cv===c.cv&&c===ed)updEdBg();
   if(cv===c.cv)c.gapBox=gap>0?{t:y,h:gap,l:pL,r:pR}:null;
-  if(subLines.length){y+=gap;ctx.fillStyle=rgba(G.subColor,G.subColorO);ctx.font=subFontStr;ctx.letterSpacing=subLsPx+'px';for(const l of subLines){ctx.fillText(l,ax+lsx(subLsPx),y+(slh-ss)/2,maxW);y+=slh}}
+  if(subLines.length){y+=gap;ctx.fillStyle=rgba(G.subColor,G.subColorO);ctx.font=subFontStr;ctx.letterSpacing=subLsPx+'px';ctx.textAlign=taOf(subAlign);for(const l of subLines){ctx.fillText(l,sax+lsx(subLsPx,subAlign),y+(slh-ss)/2,maxW);y+=slh}}
   ctx.letterSpacing='0px';
 }
 function drawAll(){cards.forEach(c=>draw(c));saveSoon()}
@@ -203,6 +206,16 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('keydown',e=>{const n=e.target;if(n.dataset&&(n.dataset.hk||n.dataset.ok)){if(e.key==='Enter')n.blur();if(e.key==='Escape'){syncUI();n.blur()}if(n.dataset.ok&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();n.value=Math.max(0,Math.min(100,(parseFloat(n.value)||0)+(e.key==='ArrowUp'?1:-1)*(e.shiftKey?10:1)));n.dispatchEvent(new Event('change',{bubbles:true}))}}});
 // inspector sync
+// a sidebar label too long for its column is cut with … and shows its full text on hover
+// (in front of any hint the label already had, such as "Double-click to restore the global value")
+function fitLabels(){
+  document.querySelectorAll('#side .pl').forEach(l=>{
+    const tip=l.dataset.tip!==undefined?l.dataset.tip:(l.dataset.tip=l.getAttribute('title')||'');
+    if(!l.offsetParent)return;
+    const full=l.textContent.trim(),cut=l.scrollWidth>l.clientWidth+1,v=cut?(tip?full+' · '+tip:full):tip;
+    if(v)l.setAttribute('title',v);else l.removeAttribute('title');
+  });
+}
 function syncUI(){
   document.querySelectorAll('[data-k]').forEach(el=>{
     const s=el.dataset.s,k=el.dataset.k;
@@ -236,12 +249,13 @@ function syncUI(){
   if(multi){$('#selName').textContent=`Selected: ${sels.length}`;$('#selSize').textContent=''}
   else if(sel){$('#selName').textContent=sel.name;$('#selSize').textContent=`${sel.w}×${sel.h}`;$('#imgZoom').value=sel.z;$('#imgZoomV').value=Math.round(sel.z*100)+'%';}
   $('#docName').textContent=G.title.trim()?'/ '+G.title.trim().slice(0,40):'';
+  fitLabels();
 }
 function set(s,k,v){
   if(s==='g'){G[k]=v;if(k==='font'||k==='subFont'||k==='weight'||k==='subWeight')loadFont();drawAll()}
   else if(s==='o'){if(!sels.length)return;sels.forEach(x=>{x.ov[k]=v;draw(x)})}
   else if(s==='e'){if(!sels.length)return;sels.forEach(x=>{x.exp[k]=v})}
-  else{X[k]=v;if(k==='theme')applyTheme()}
+  else{X[k]=v;if(k==='theme')applyTheme();if(k==='hideHints')applyHints()}
   syncUI();saveSoon();
 }
 document.addEventListener('input',e=>{
@@ -311,6 +325,8 @@ function applySw(){X.sw=Math.max(320,Math.min(600,Math.round(+X.sw||320)));X.lw=
 }
 // theme: own choice wins; "auto" follows the host's data-theme, then the system
 const mq=matchMedia('(prefers-color-scheme: dark)');
+// the hint line at the bottom of the canvas (.hud) can be turned off in Settings → General
+function applyHints(){$('#hud').hidden=!!X.hideHints}
 function applyTheme(){
   const r=document.documentElement,host=r.getAttribute('data-theme');
   const t=X.theme!=='auto'?X.theme:(host==='dark'||host==='light'?host:(mq.matches?'dark':'light'));
@@ -530,11 +546,13 @@ function loadSettings(){
   if(!o)return null;
   if(o.G)for(const k in DEF)if(typeof o.G[k]===typeof DEF[k])G[k]=o.G[k];
   if(o.G&&typeof o.G.pad==='number'&&o.G.padT===undefined)PADS.forEach(([k])=>G[k]=o.G.pad);
+  // one Align used to place both texts: settings saved before the split keep the subtitle where it was
+  if(o.G&&o.G.subAlign===undefined&&typeof o.G.align==='string')G.subAlign=o.G.align;
   if(o.X)for(const k in XDEF)if(typeof o.X[k]===typeof XDEF[k])X[k]=o.X[k];
   if(!Array.isArray(X.gfonts))X.gfonts=[];X.gfonts=X.gfonts.filter(n=>typeof n==='string'&&/^[A-Za-z0-9 ]{2,60}$/.test(n));
   if(!Array.isArray(X.order))X.order=[...XDEF.order];X.order=X.order.filter(n=>typeof n==='string');
   const byId=c=>Array.isArray(o.cards)?o.cards.find(s=>s&&(s.id===c.id||ALIAS[s.id]===c.id)):null;
-  cards.forEach(c=>{const s=byId(c);if(s&&s.hidden===true)c.hidden=true;if(s&&s.exp&&typeof s.exp==='object')EXK.forEach(k=>{if(typeof s.exp[k]===typeof XDEF[k])c.exp[k]=s.exp[k]});if(s&&s.ov&&typeof s.ov==='object'){OVK.forEach(k=>{if(typeof s.ov[k]===typeof DEF[k])c.ov[k]=s.ov[k]});if(typeof s.ov.pad==='number')PADS.forEach(([k])=>{if(c.ov[k]===undefined)c.ov[k]=s.ov.pad})}});
+  cards.forEach(c=>{const s=byId(c);if(s&&s.hidden===true)c.hidden=true;if(s&&s.exp&&typeof s.exp==='object')EXK.forEach(k=>{if(typeof s.exp[k]===typeof XDEF[k])c.exp[k]=s.exp[k]});if(s&&s.ov&&typeof s.ov==='object'){OVK.forEach(k=>{if(typeof s.ov[k]===typeof DEF[k])c.ov[k]=s.ov[k]});if(typeof s.ov.pad==='number')PADS.forEach(([k])=>{if(c.ov[k]===undefined)c.ov[k]=s.ov.pad});if(s.ov.subAlign===undefined&&typeof s.ov.align==='string')c.ov.subAlign=s.ov.align}});
   sels=Array.isArray(o.sels)?cards.filter(c=>o.sels.some(id=>id===c.id||ALIAS[id]===c.id)):[];sel=sels[sels.length-1]||null;
   o.byId=byId;return o;
 }
@@ -1157,11 +1175,12 @@ async function updInstall(){
   catch(e){UPD.busy=false;doneHide();updUI('Update failed: '+String(e).slice(0,80));toast('Update failed')}
 }
 if(window.__native)__native.listen('update-progress',e=>{const [got,total]=e.payload;if(UPD.info&&total)dtShow('busy',`Updating to ${UPD.info.version}… ${Math.round(got/total*100)}%`)});
+new ResizeObserver(()=>fitLabels()).observe($('#side'));document.fonts.ready.then(fitLabels);
 $('#updCheck').onclick=()=>updCheck(false);$('#updGo').onclick=updInstall;$('#updBtn').onclick=updInstall;
 // the dev build (Social Previews Dev) never updates: no update controls, no check
 if(window.__native)__native.invoke('app_info').then(i=>{
   $('#appVersion').textContent=i.version;$('#appBuild').textContent=i.channel==='dev'?i.build+' · dev':i.build;
-  if(i.channel==='dev'){$('#updRows').hidden=true;$('#devNote').hidden=false}else if(X.autoUpdate)setTimeout(()=>updCheck(true),3000);
+  if(i.channel==='dev'){$('#updRows').hidden=true;$('#updCheck').hidden=true;$('#devNote').hidden=false}else if(X.autoUpdate)setTimeout(()=>updCheck(true),3000);
 }).catch(()=>{});
 const openSet=()=>{$('#settings').hidden=false;syncUI();setTab(setTabNow);$('#settings [data-st][aria-selected=true]').focus()};
 const closeSet=()=>{$('#settings').hidden=true;$('#setBtn').focus()};
@@ -1374,7 +1393,7 @@ function appIcon(){
 document.querySelectorAll('.prow').forEach(r=>{const l=r.querySelector('.pl');if(l&&r.querySelector('input[type=range]'))l.classList.add('scrub')});
 const saved=loadSettings();
 layout();renderNets();applyLeft();renderFonts();initFonts();setTimeout(()=>{H.last=snap();histUI()},0);
-applyTheme();applySw();applyView();syncUI();
+applyTheme();applyHints();applySw();applyView();syncUI();
 loadImage().then(blob=>{
   if(!blob){sample();return}
   useBlob(blob,{restore:()=>{if(saved)cards.forEach(c=>{const s=saved.byId(c);if(s){c.z=+s.z||1;c.x=+s.x||0;c.y=+s.y||0}})}}).then(ok=>{

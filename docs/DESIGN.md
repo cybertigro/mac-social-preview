@@ -34,13 +34,14 @@ All on `:root` in `src/app.css`, light/dark through `light-dark()`; `data-theme`
 | `--line` | #e6e6e6 / #444 | separators, borders |
 | `--field`, `--hover` | #f5f5f5·#f0f0f0 / #383838 | inputs, hover fills |
 | `--blue`, `--blueSoft` | #0d99ff, #e5f4ff / #0c3a5c | selection, primary, focus; selected rows |
+| `--knob` | #fff | the switch knob only |
 | `--green`, `--greenHover` | #14ae5c, #0f9950 | only the top bar's Update button (a new version is ready); nowhere else |
 | `--toast`, `--toastInk`, `--toastTrack` | #1e1e1e·#fff / #fff·#1e1e1e | toasts (inverted) |
 
 Type: Inter 12px/1.4 UI, 13px fields and toasts; antialiased font smoothing on `body`. Breakpoint: 820px — below it the canvas (60vh) and inspector stack, the networks panel overlays, the export button pins to the screen bottom. Motion: toasts slide 24px + fade, .28s; none under reduced motion.
 
 ## Interface
-48px top bar (name, undo/redo, zoom, settings, bug report, and the green Update button at the right when an update is found) · networks panel (resizable) · canvas (pan, zoom, marquee select, row labels select a network) · inspector (resizable 320–600px, default 320; Title and Subtitle style each have Font, Weight, Size, Line height (80–200%, title 110%, subtitle 130%), Letter spacing (−10…30%, 0), Color; typography rows use `.prow.typo` with a 96px label column; global settings or the selected frames; export settings; pinned export button) · dialogs: AI image (full window, fixed 52px header), Settings (tabs General | Fonts | AI on the shared `.seg` control, sticky with the title in `.dlg-top`; General holds theme, version, build and updates (auto-check after launch, Check for updates, Update to x); Fonts has two sections, Defaults and Font list; all panels share one grid cell (`.setpanes`), inactive ones `visibility:hidden` + `inert`, so the dialog keeps the tallest tab's height), Bug report, Ask — dialog content scrolls under a sticky header (`.dlg-h`), at most the window height minus 40px. States: empty image drop zone, export progress toast, error toasts.
+48px top bar (name, undo/redo, zoom, settings, bug report, and the green Update button at the right when an update is found) · networks panel (resizable) · canvas (pan, zoom, marquee select, row labels select a network) · inspector (resizable 320–600px, default 320; every row shares one label column `--lc` = 30% of the inspector width, so widening it widens labels and controls together; a label that does not fit is cut with … and shows its full text on hover (`fitLabels`); Title and Subtitle style each have Font, Weight, Size, Align, Line height (80–200%, title 110%, subtitle 130%), Letter spacing (−10…30%, 0), Color; typography rows use `.prow.typo` (96px label column in Settings only); global settings or the selected frames; export settings; pinned export button) · dialogs: AI image (full window, fixed 52px header), Settings (tabs General | Fonts | AI on the shared `.seg` control, sticky with the title in `.dlg-top`; General has three sections, Appearance (theme), Hints (Hide hints — turns off the canvas hint line `.hud`, `X.hideHints`) and Version (version with Check for updates at the right, build, auto-check after launch, Update to x); Fonts has two sections, Defaults (per text: font and weight, Size, Line height, Letter spacing — what Reset to defaults applies) and Font list; all panels share one grid cell (`.setpanes`), inactive ones `visibility:hidden` + `inert`, so the dialog keeps the tallest tab's height), Bug report, Ask — dialog content scrolls under a sticky header (`.dlg-h`), at most the window height minus 40px. States: empty image drop zone, export progress toast, error toasts.
 
 ## Components
 <!-- components-index:start -->
@@ -48,7 +49,8 @@ Type: Inter 12px/1.4 UI, 13px fields and toasts; antialiased font smoothing on `
 | Name | Path | Figma node | Variants / props | Updated |
 |---|---|---|---|---|
 | btn | src/app.css `.btn` | — | `blue`, `full`, `link` | 2026-11-29 |
-| seg | src/app.css `.seg` | — | segmented control, `data-s`/`data-k` | 2026-11-29 |
+| switch | src/app.css `.switch`, `.prow.tog` | — | on/off: label on the left, switch (34×20, 16px knob) at the right edge (Text shadow, Hide hints, auto-check for updates). Markup `<label class="switch"><input type="checkbox"><span></span></label>`: the invisible checkbox keeps clicks, focus and state, the span draws track and knob (`--knob`) | 2026-11-30 |
+| seg | src/app.css `.seg` | — | segmented control, `data-s`/`data-k`; text or 16px stroke icons (Align: three lines left/center/right; Position: frame with a bar top/middle/bottom), icons carry `aria-label` and `title` | 2026-11-30 |
 | toast | src/app.css `.toast` | — | plain message | 2026-11-29 |
 | dtoast | src/app.css `.dtoast` | — | `busy` (spinner), `folder` (Show folder), result | 2026-11-29 |
 

@@ -48,7 +48,10 @@
   await step('window_theme', async () => { await invoke('set_window_theme', { theme: null, rgb: [30, 30, 30] }); return getComputedStyle(document.body).backgroundColor; });
   await step('canvas_letter_spacing', () => 'letterSpacing' in CanvasRenderingContext2D.prototype);
   // every settings label fits its column (open dialogs measured while hidden would read 0, so only visible ones count)
-  await step('labels_fit', () => { const bad = [...document.querySelectorAll('.pl')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent); return bad.length ? 'FAIL: ' + bad.join(', ') : true; });
+  // a label may be cut with …, but then its hover hint must carry the full text
+  await step('labels_fit', () => { const cut = [...document.querySelectorAll('#side .pl')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1); const bad = cut.filter((e) => !(e.title || '').includes(e.textContent.trim())).map((e) => e.textContent); return bad.length ? 'FAIL: no hint for ' + bad.join(', ') : 'cut with hint: ' + (cut.map((e) => e.textContent).join(', ') || 'none'); });
+  // every visible sidebar row starts its control at the same x (switch rows put theirs at the right edge)
+  await step('sidebar_columns', () => { const xs = new Set([...document.querySelectorAll('#side .prow:not(.full):not(.tog)')].filter((r) => r.offsetParent).map((r) => Math.round(r.children[1].getBoundingClientRect().left))); return xs.size <= 1 ? [...xs].join() + 'px' : 'FAIL: ' + [...xs].join(' / '); });
   await step('typography_controls', () => ['lh', 'ls', 'subLh', 'subLs', 'dlh', 'dls', 'dsubLh', 'dsubLs'].every((k) => document.querySelector(`[data-k="${k}"]`)));
   await step('settings_tabs', () => { const t = [...document.querySelectorAll('#settings [data-st]')].map((b) => b.textContent).join('|'); const panels = document.querySelectorAll('#settings [data-sp]').length; return t === 'General|Fonts|AI' && panels === 3 ? t : 'FAIL: ' + t + ' / ' + panels; });
   // the Settings dialog keeps one height whichever tab is open
@@ -61,6 +64,8 @@
   await step('app_info', async () => { const i = await invoke('app_info'); return i.version + ' (' + i.build + ') · shown ' + document.querySelector('#appVersion').textContent + ' ' + document.querySelector('#appBuild').textContent; });
   // the updater is off in a self-test: the check answers with an error, the UI pieces exist and stay hidden
   await step('updates_ui', async () => { let r; try { await invoke('update_check'); r = 'FAIL: check ran in a self-test'; } catch (e) { r = 'no updater in self-test'; } return ['#updCheck', '#updGo', '#updBtn', '[data-k="autoUpdate"]'].every((q) => document.querySelector(q)) && document.querySelector('#updBtn').hidden ? r : 'FAIL: update controls'; });
+  // switches draw a track and a 16px knob in WebKit
+  await step('switch_drawn', () => { const sp = document.querySelector('#side .switch span') || document.querySelector('.switch span'); const k = getComputedStyle(sp, '::before'); return sp && k.width === '16px' && getComputedStyle(sp).width === '34px' ? 'knob ' + k.width : 'FAIL: ' + (sp ? k.width : 'no switch'); });
   await step('editor_rendered', () => document.querySelectorAll('.frame canvas').length);
   await step('ai_request_refuses_other_hosts', async () => { try { await invoke('ai_request', { provider: 'openai', url: 'https://example.com/x', json: {}, form: null }); return 'FAIL: accepted'; } catch (e) { return String(e); } });
   r.user_agent = navigator.userAgent;

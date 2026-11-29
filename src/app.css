@@ -6,7 +6,7 @@
 :root{color-scheme:light dark;
 --bar:#2c2c2c;--barInk:#fff;
 --panel:light-dark(#fff,#2c2c2c);--canvas:light-dark(#f5f5f5,#1e1e1e);--ink:light-dark(#1e1e1e,#fff);--mute:light-dark(#757575,#b3b3b3);
---line:light-dark(#e6e6e6,#444);--field:light-dark(#f5f5f5,#383838);--hover:light-dark(#f0f0f0,#383838);--blue:#0d99ff;
+--line:light-dark(#e6e6e6,#444);--field:light-dark(#f5f5f5,#383838);--hover:light-dark(#f0f0f0,#383838);--blue:#0d99ff;--knob:#fff;
 /* green: only the header Update button (a new version is ready) */
 --green:#14ae5c;--greenHover:#0f9950;--blueSoft:light-dark(#e5f4ff,#0c3a5c);
 /* toasts are inverted: dark on the light theme, light on the dark theme */
@@ -135,8 +135,10 @@ body.resizing,body.resizing *{cursor:col-resize!important;user-select:none}
 .sec{padding:4px 0 12px;border-bottom:1px solid var(--line)}
 /* the last section has no bottom line, also when the export footer (.xfoot, with its own top line) follows it */
 .sec:not(:has(~ .sec)){border-bottom:0}
-.prow{display:grid;grid-template-columns:72px minmax(0,1fr) 52px;align-items:center;gap:6px;padding:3px 12px;min-height:32px}
-.prow.wide{grid-template-columns:72px minmax(0,1fr)}
+.prow{display:grid;grid-template-columns:var(--lc,72px) minmax(0,1fr) 52px;align-items:center;gap:6px;padding:3px 12px;min-height:32px}
+.prow.wide{grid-template-columns:var(--lc,72px) minmax(0,1fr)}
+/* in the sidebar the label column is a share of its width: widening the sidebar widens labels and controls together */
+#side{--lc:30%}
 .prow.full{grid-template-columns:minmax(0,1fr)}
 .fpick{display:flex;gap:6px;min-width:0}
 .fpick .btn{flex:none}
@@ -189,6 +191,7 @@ input[type=checkbox]:indeterminate{background-image:url("data:image/svg+xml,%3Cs
 :root[data-dark] input[type=checkbox]:indeterminate{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8h8' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 .seg{display:flex;background:var(--field);border-radius:5px;padding:2px}
 .seg button{flex:1;border:0;background:transparent;height:26px;border-radius:4px;cursor:pointer;font-size:12px;color:var(--mute)}
+.seg button svg{display:block;margin:auto}
 .seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
 .btn{border:1px solid var(--line);background:var(--panel);border-radius:5px;height:30px;padding:0 10px;cursor:pointer;font-size:12px}
 .ibtn{width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:5px;background:transparent;color:var(--mute);cursor:pointer;padding:0}
@@ -307,9 +310,23 @@ input[type=text]:focus,input[type=password]:focus,textarea:focus,select:focus,.n
 .dlg-top{position:sticky;top:0;z-index:2;background:var(--panel);padding-bottom:8px;border-bottom:1px solid var(--line)}
 .dlg-top .dlg-h{position:static}
 .settabs{margin:0 16px}
-.chk{display:flex;gap:8px;align-items:center}
+/* on/off settings: the label on the left, a switch at the right edge */
+.prow.tog{grid-template-columns:minmax(0,1fr) auto}
+/* the checkbox itself is invisible on top (it keeps clicks, focus and state); the span draws track and knob,
+   since WebKit draws no ::before on an input */
+.switch{position:relative;display:inline-block;width:34px;height:20px;flex:none}
+.switch input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
+.switch span{position:absolute;inset:0;border-radius:10px;background:var(--line);transition:background .15s;pointer-events:none}
+.switch span::before{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--knob);box-shadow:0 1px 3px rgb(0 0 0/.3);transition:transform .15s}
+.switch input:checked+span{background:var(--blue)}
+.switch input:checked+span::before{transform:translateX(14px)}
+.switch input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.switch span,.switch span::before{transition:none}}
 .tb.updbtn{background:var(--green);color:var(--barInk);font-weight:600;padding:0 12px;margin-left:6px;white-space:nowrap}
 .tb.updbtn:hover{background:var(--greenHover)}
+/* Settings → General: the version with its Check for updates button at the right */
+.vrow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.btns.end{justify-content:flex-end}
 .prow.about .v{color:var(--ink);font-variant-numeric:tabular-nums;user-select:text}
 .sec.dlg[role=tabpanel]{border-top:0;padding-top:12px}
 /* all tab panels share one grid cell, so the dialog is always as tall as the tallest tab and never jumps */
@@ -328,7 +345,11 @@ input[type=text]:focus,input[type=password]:focus,textarea:focus,select:focus,.n
 .note.under{padding:0 12px 6px}
 .prow.font{grid-template-columns:96px minmax(0,1fr) 120px}
 /* typography rows: the longer labels (Letter spacing) need the wider label column */
-.prow.typo{grid-template-columns:96px minmax(0,1fr) 52px}
+/* the sidebar keeps one label column (--lc) for every row (labels that do not fit are cut, see fitLabels);
+   Settings uses a 96px one */
+#settings .prow.typo{grid-template-columns:96px minmax(0,1fr) 52px}
+/* Settings → Fonts → Defaults: a clear gap between the Title group and the Subtitle group */
+.prow.typo+.prow.font{margin-top:16px}
 .prow.font+.prow.font{margin-bottom:8px}
 .prow.key{grid-template-columns:96px minmax(0,1fr)}
 .prow.add{grid-template-columns:minmax(0,1fr) auto}

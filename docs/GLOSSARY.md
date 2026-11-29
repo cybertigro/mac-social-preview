@@ -16,5 +16,7 @@ updated: 2026-11-30
 | letter spacing | letter spacing, трекинг | extra space between letters as % of the font size, may be negative (`G.ls`, `G.subLs`; defaults `X.dls`, `X.dsubLs`) | `ctx.letterSpacing` in `drawNow` |
 | font list | список шрифтов | Settings → Fonts section listing built-in, Google and uploaded fonts, with adding by Google name and uploading files | `#fontList`, `renderFonts` |
 | update button | зелёная кнопка обновления | top bar button shown when a newer release is found; installs it and restarts | `#updBtn`, `updInstall` |
+| align | align, выравнивание | horizontal alignment, set separately for the title (`align`, "Title align") and the subtitle (`subAlign`, "Subtitle align"); both global ("Align" in Title style / Subtitle style) and per frame ("Title align" / "Subtitle align" next to the sizes) | `drawNow`, `shared()` in `app.js` |
+| hint line | хинты, хинты на экране снизу | the line at the bottom of the canvas that explains what the pointer is over; Settings → General → Hide hints turns it off | `#hud`, `HINTS`, `applyHints` |
 | artifact | артефакт | the Claude artifact the app came from; gone, kept only as history | `context/archive/artifact-v120.html` |
 | self-test | — | background check of the real app window | `scripts/selftest.sh`, [testing.md](testing.md) |
