@@ -80,6 +80,8 @@
   });
   // scrolled to the end, the last section's 12px is the only space above the pinned export button
   await step('export_footer_gap', () => { const f = [...document.querySelectorAll('#side .xfoot')].find((x) => x.offsetParent); const sec = f && f.previousElementSibling; if (!sec) return 'FAIL: no footer'; const side = document.querySelector('#side'), st = side.scrollTop; side.scrollTop = 1e6; const kids = [...sec.children].filter((c) => c.offsetParent); const g = Math.round(f.getBoundingClientRect().top - kids[kids.length - 1].getBoundingClientRect().bottom); side.scrollTop = st; return g <= 13 ? g + 'px' : 'FAIL: ' + g + 'px'; });
+  // the label column is no wider than the widest label and no wider than 30% of the sidebar
+  await step('label_column_cap', () => { const side = document.querySelector('#side'), pls = [...side.querySelectorAll('.prow:not(.full):not(.tog)>.pl')].filter((l) => l.offsetParent); const col = Math.round(pls[0].getBoundingClientRect().width), widest = Math.ceil(Math.max(...pls.map((l) => { const r = document.createRange(); r.selectNodeContents(l); return r.getBoundingClientRect().width; }))), cap = Math.round((side.clientWidth - 24) * 0.3); return col <= widest + 5 && col <= cap + 1 ? 'column ' + col + 'px (widest label ' + widest + ', 30% ' + cap + ')' : 'FAIL: column ' + col + ', widest ' + widest + ', 30% ' + cap; });
   await step('editor_rendered', () => document.querySelectorAll('.frame canvas').length);
   await step('ai_request_refuses_other_hosts', async () => { try { await invoke('ai_request', { provider: 'openai', url: 'https://example.com/x', json: {}, form: null }); return 'FAIL: accepted'; } catch (e) { return String(e); } });
   r.user_agent = navigator.userAgent;

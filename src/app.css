@@ -149,7 +149,7 @@ body.resizing,body.resizing *{cursor:col-resize!important;user-select:none}
 .prow{display:grid;grid-template-columns:var(--lc,72px) minmax(0,1fr) 52px;align-items:center;gap:6px;padding:3px 12px;min-height:32px}
 .prow.wide{grid-template-columns:var(--lc,72px) minmax(0,1fr)}
 /* in the sidebar the label column is a share of its width: widening the sidebar widens labels and controls together */
-#side{--lc:30%}
+#side{--lc:min(30%,var(--lcMax,30%))}
 .prow.full{grid-template-columns:minmax(0,1fr)}
 .fpick{display:flex;gap:6px;min-width:0}
 .fpick .btn{flex:none}

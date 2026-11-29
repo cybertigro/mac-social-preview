@@ -208,7 +208,13 @@ document.addEventListener('keydown',e=>{const n=e.target;if(n.dataset&&(n.datase
 // inspector sync
 // a sidebar label too long for its column is cut with … and shows its full text on hover
 // (in front of any hint the label already had, such as "Double-click to restore the global value")
+// the label column is 30% of the sidebar but never wider than its widest visible label + 4px (--lcMax)
 function fitLabels(){
+  const side=$('#side'),pls=[...side.querySelectorAll('.prow:not(.full):not(.tog)>.pl')].filter(l=>l.offsetParent);
+  // a label's own text width (a Range around its text), not its box, which fills the column
+  const textW=l=>{const r=document.createRange();r.selectNodeContents(l);return r.getBoundingClientRect().width};
+  // plus 4px of air between the widest label and its control
+  if(pls.length)side.style.setProperty('--lcMax',Math.ceil(Math.max(...pls.map(textW)))+4+'px');
   document.querySelectorAll('#side .pl').forEach(l=>{
     const tip=l.dataset.tip!==undefined?l.dataset.tip:(l.dataset.tip=l.getAttribute('title')||'');
     if(!l.offsetParent)return;
