@@ -15,5 +15,6 @@ osascript -e "tell application id \"$ID\" to quit" >/dev/null 2>&1 || true
 i=0; while pgrep -f "/$APP/Contents/MacOS/social-previews" >/dev/null && [ $i -lt 50 ]; do sleep 0.2; i=$((i+1)); done
 rm -rf "$DST"
 ditto "$SRC" "$DST"
-open "$DST"
+# LaunchServices sometimes refuses right after the copy (error -600): try again shortly
+open "$DST" 2>/dev/null || { sleep 1; open "$DST"; }
 echo "install: $DST (restarted)"

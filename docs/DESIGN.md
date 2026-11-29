@@ -35,7 +35,8 @@ All on `:root` in `src/app.css`, light/dark through `light-dark()`; `data-theme`
 | `--field`, `--hover` | #f5f5f5·#f0f0f0 / #383838 | inputs, hover fills |
 | `--blue`, `--blueSoft` | #0d99ff, #e5f4ff / #0c3a5c | selection, primary, focus; selected rows |
 | `--knob` | #fff | the switch knob only |
-| `--green`, `--greenHover` | #14ae5c, #0f9950 | only the top bar's Update button (a new version is ready); nowhere else |
+| `--blueHover` | #0b8eeb | hover of filled blue buttons (`.btn.blue`, `.dtbtn`) |
+| `--green`, `--greenHover` | #14ae5c, #12a457 | only the top bar's Update button (a new version is ready); nowhere else |
 | `--toast`, `--toastInk`, `--toastTrack` | #1e1e1e·#fff / #fff·#1e1e1e | toasts (inverted) |
 
 Type: Inter 12px/1.4 UI, 13px fields and toasts; antialiased font smoothing on `body`. Breakpoint: 820px — below it the canvas (60vh) and inspector stack, the networks panel overlays, the export button pins to the screen bottom. Motion: toasts slide 24px + fade, .28s; none under reduced motion.
@@ -48,7 +49,7 @@ Type: Inter 12px/1.4 UI, 13px fields and toasts; antialiased font smoothing on `
 ### Atoms
 | Name | Path | Figma node | Variants / props | Updated |
 |---|---|---|---|---|
-| btn | src/app.css `.btn` | — | `blue`, `full`, `link` | 2026-11-29 |
+| btn | src/app.css `.btn` | — | `blue`, `full`, `link`; every button eases its hover colour in .15s (none under reduced motion); filled ones darken a little (`--blueHover`, `--greenHover`) | 2026-11-30 |
 | switch | src/app.css `.switch`, `.prow.tog` | — | on/off: label on the left, switch (34×20, 16px knob) at the right edge (Text shadow, Hide hints, auto-check for updates). Markup `<label class="switch"><input type="checkbox"><span></span></label>`: the invisible checkbox keeps clicks, focus and state, the span draws track and knob (`--knob`) | 2026-11-30 |
 | seg | src/app.css `.seg` | — | segmented control, `data-s`/`data-k`; text or 16px stroke icons (Align: three lines left/center/right; Position: frame with a bar top/middle/bottom), icons carry `aria-label` and `title` | 2026-11-30 |
 | toast | src/app.css `.toast` | — | plain message | 2026-11-29 |

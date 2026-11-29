@@ -6,9 +6,9 @@
 :root{color-scheme:light dark;
 --bar:#2c2c2c;--barInk:#fff;
 --panel:light-dark(#fff,#2c2c2c);--canvas:light-dark(#f5f5f5,#1e1e1e);--ink:light-dark(#1e1e1e,#fff);--mute:light-dark(#757575,#b3b3b3);
---line:light-dark(#e6e6e6,#444);--field:light-dark(#f5f5f5,#383838);--hover:light-dark(#f0f0f0,#383838);--blue:#0d99ff;--knob:#fff;
+--line:light-dark(#e6e6e6,#444);--field:light-dark(#f5f5f5,#383838);--hover:light-dark(#f0f0f0,#383838);--blue:#0d99ff;--blueHover:#0b8eeb;--knob:#fff;
 /* green: only the header Update button (a new version is ready) */
---green:#14ae5c;--greenHover:#0f9950;--blueSoft:light-dark(#e5f4ff,#0c3a5c);
+--green:#14ae5c;--greenHover:#12a457;--blueSoft:light-dark(#e5f4ff,#0c3a5c);
 /* toasts are inverted: dark on the light theme, light on the dark theme */
 --toast:light-dark(#1e1e1e,#fff);--toastInk:light-dark(#fff,#1e1e1e);--toastTrack:light-dark(rgb(255 255 255/.25),rgb(0 0 0/.15))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -199,6 +199,11 @@ input[type=checkbox]:indeterminate{background-image:url("data:image/svg+xml,%3Cs
 .btn:hover{background:var(--hover)}
 .btn.full{flex:1 1 100%;width:100%;height:32px}
 .btn.blue{background:var(--blue);border-color:var(--blue);color:#fff}
+/* every button eases into its hover colour; filled buttons (blue, green) only darken a little */
+.btn,.tb,.ibtn,.dtbtn{transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+.btn.blue:hover,.dtbtn:hover{background:var(--blueHover);border-color:var(--blueHover)}
+.btn.blue:disabled:hover{background:var(--blue);border-color:var(--blue)}
+@media(prefers-reduced-motion:reduce){.btn,.tb,.ibtn,.dtbtn{transition:none}}
 .btns{display:flex;gap:6px;flex-wrap:wrap;padding:6px 12px 0}
 .note{color:var(--mute);font-size:11px;padding:0 12px;margin:2px 0 4px}
 .bugov{position:fixed;inset:0;z-index:40;background:rgb(0 0 0/.45);display:grid;place-items:center;padding:20px}

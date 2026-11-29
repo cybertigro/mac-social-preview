@@ -18,7 +18,7 @@ updated: 2026-11-30
 | Config | `tauri.conf.json` + `tauri.dev.conf.json` | `tauri.conf.json` |
 | Built by | `pnpm build` (`scripts/build.sh dev`) | `pnpm release` (`scripts/build.sh release`); reaches the installed app as an update |
 | Installed to | `/Applications/Social Previews Dev.app` | `/Applications/Social Previews.app` |
-| Icon | the app icon with an orange DEV badge (`src-tauri/icons-dev`, from `scripts/make-icon.py --dev`) | the app icon (`src-tauri/icons`) |
+| Icon | the app mark on orange (`src-tauri/icons-dev`, from `scripts/make-icon.py --dev`) | the app icon (`src-tauri/icons`) |
 | Updates | never (`update_check` refuses; General shows a dev note instead of update controls; build number marked `· dev`) | from GitHub Releases |
 | Data | its own localStorage, IndexedDB, window state | its own |
 
