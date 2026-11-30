@@ -13,9 +13,9 @@ const F=[
   {id:'telegram',net:'Telegram',label:'Post',w:1280,h:1024}
 ].map(f=>({...f,name:`${f.net} · ${f.label}`}));
 const ALIAS={stories:'instagram-story','facebook-linkedin':'facebook'};
-const DEF={title:'How we grew 3× in a year and what came of it',sub:'blog.example.com',font:'Inter',color:'#ffffff',size:1,subFont:'Inter',weight:'800',subWeight:'600',subSize:1,subColor:'#e6e6e6',colorO:1,subColorO:1,pos:'bottom',align:'left',subAlign:'left',gap:0.035,padT:0.07,padR:0.07,padB:0.07,padL:0.07,dim:0.65,shadow:true,lh:1.1,ls:0,subLh:1.3,subLs:0};
-const STYLE=['font','weight','subWeight','color','colorO','subColorO','size','subFont','subSize','subColor','pos','align','subAlign','gap','padT','padR','padB','padL','dim','shadow','lh','ls','subLh','subLs'];
-const OVK=['title','size','subSize','pos','align','subAlign','gap','padT','padR','padB','padL','dim','shadow'];
+const DEF={title:'How we grew 3× in a year and what came of it',sub:'blog.example.com',font:'Inter',color:'#ffffff',size:1,subFont:'Inter',weight:'800',subWeight:'600',subSize:1,subColor:'#e6e6e6',colorO:1,subColorO:1,pos:'bottom',align:'left',subAlign:'left',gap:0.035,padT:0.07,padR:0.07,padB:0.07,padL:0.07,dim:0.65,dimColor:'#000000',shadow:true,subShadow:true,lh:1.1,ls:0,subLh:1.3,subLs:0};
+const STYLE=['font','weight','subWeight','color','colorO','subColorO','size','subFont','subSize','subColor','pos','align','subAlign','gap','padT','padR','padB','padL','dim','dimColor','shadow','subShadow','lh','ls','subLh','subLs'];
+const OVK=['title','size','subSize','pos','align','subAlign','gap','padT','padR','padB','padL','dim','dimColor','shadow','subShadow'];
 const PADS=[['padT','Top','T'],['padR','Right','R'],['padB','Bottom','B'],['padL','Left','L']];
 const XDEF={fmt:'jpg',q:0.92,folder:'',folderPicked:false,theme:'auto',scale:'1',sw:320,lw:220,aw:324,aiModel:'',aiShape:'square',left:false,gfonts:[],dfont:'Inter',dweight:'800',dsubFont:'Inter',dsubWeight:'600',dlh:1.1,dls:0,dsubLh:1.3,dsubLs:0,autoUpdate:true,hideHints:false,closedSecs:[],dsize:1,dsubSize:1,order:[...new Set(F.map(f=>f.net))]};
 const $=s=>document.querySelector(s);
@@ -72,13 +72,20 @@ const shared=s=>{
   const tip=s==='o'?' title="Double-click to restore the global value"':'';
   // alignment sits with its text: here for a frame's overrides, in Title style / Subtitle style for the global ones
   const alignRow=(k,l)=>`<div class="prow wide" data-f="${k}"><span class="pl"${tip}>${l}</span><div class="seg" data-s="${s}" data-k="${k}"><button data-v="left" aria-label="Align left" title="Left"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h8M2 12h10"/></svg></button><button data-v="center" aria-label="Align center" title="Center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M4 8h8M3 12h10"/></svg></button><button data-v="right" aria-label="Align right" title="Right"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M6 8h8M4 12h10"/></svg></button></div></div>`;
+  // shadow sits with its text, like alignment: here for a frame's overrides, in Title style / Subtitle style for the global ones
+  const togRow=(k,l)=>`<div class="prow tog" data-f="${k}"><span class="pl"${tip}>${l}</span><label class="switch"><input type="checkbox" data-s="${s}" data-k="${k}" aria-label="${l}"><span aria-hidden="true"></span></label></div>`;
   const range=(k,l,a,b,st)=>`<div class="prow" data-f="${k}"><span class="pl"${tip}>${l}</span><input type="range" data-s="${s}" data-k="${k}" min="${a}" max="${b}" step="${st}" aria-label="${l}"><input class="v num" inputmode="decimal" aria-label="${l} value"></div>`;
-  return (s==='o'?`<div class="prow full" data-f="title"><span class="pl"${tip}>Title text</span><textarea data-s="o" data-k="title" aria-label="Title text for this frame"></textarea></div>`+range('size','Title size',0,1.6,0.05)+alignRow('align','Title align')+range('subSize','Subtitle size',0,2,0.05)+alignRow('subAlign','Subtitle align'):'')+`
+  return (s==='o'?`<div class="prow full" data-f="title"><span class="pl"${tip}>Title text</span><textarea data-s="o" data-k="title" aria-label="Title text for this frame"></textarea></div>`+range('size','Title size',0,1.6,0.05)+alignRow('align','Title align')+togRow('shadow','Title shadow')+range('subSize','Subtitle size',0,2,0.05)+alignRow('subAlign','Subtitle align')+togRow('subShadow','Subtitle shadow'):'')+`
   <div class="prow wide" data-f="pos"><span class="pl"${tip}>Position</span><div class="seg" data-s="${s}" data-k="pos"><button data-v="top" aria-label="Position top" title="Top"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2" y="1.75" width="12" height="12.5" rx="2" stroke-width="1.2" opacity=".3"/><path d="M5 5h6"/></svg></button><button data-v="center" aria-label="Position center" title="Center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2" y="1.75" width="12" height="12.5" rx="2" stroke-width="1.2" opacity=".3"/><path d="M5 8h6"/></svg></button><button data-v="bottom" aria-label="Position bottom" title="Bottom"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2" y="1.75" width="12" height="12.5" rx="2" stroke-width="1.2" opacity=".3"/><path d="M5 11h6"/></svg></button></div></div>`+range('gap','Gap',0,0.15,0.005)+
-  `<div class="prow wide" data-g="pad"><span class="pl"${tip}>Padding</span><div class="pads">${PADS.map(([k,n,a])=>`<label class="pcell" data-f="${k}" title="${n} padding, % of the short side${s==='o'?' · double-click the letter to restore':''}"><span>${a}</span><input class="pin" inputmode="decimal" data-s="${s}" data-pk="${k}" aria-label="${n} padding"></label>`).join('')}</div></div>`+range('dim','Overlay',0,1,0.05)+`
-  <div class="prow tog" data-f="shadow"><span class="pl"${tip}>Text shadow</span><label class="switch"><input type="checkbox" data-s="${s}" data-k="shadow" aria-label="Text shadow"><span aria-hidden="true"></span></label></div>`;
+  `<div class="prow wide" data-g="pad"><span class="pl"${tip}>Padding</span><div class="pads">${PADS.map(([k,n,a])=>`<label class="pcell" data-f="${k}" title="${n} padding, % of the short side${s==='o'?' · double-click the letter to restore':''}"><span>${a}</span><input class="pin" inputmode="decimal" data-s="${s}" data-pk="${k}" aria-label="${n} padding"></label>`).join('')}</div></div>`;
 };
-$('#gShared').innerHTML=shared('g');$('#oShared').innerHTML=shared('o');
+// the Overlay section: opacity and color, global and per frame
+const overlay=s=>{
+  const tip=s==='o'?' title="Double-click to restore the global value"':'';
+  return `<div class="prow" data-f="dim"><span class="pl"${tip}>Opacity</span><input type="range" data-s="${s}" data-k="dim" min="0" max="1" step="0.05" aria-label="Overlay opacity"><input class="v num" inputmode="decimal" aria-label="Overlay opacity value"></div>`+
+  `<div class="prow wide" data-f="dimColor"><span class="pl"${tip}>Color</span><div class="cp"><label class="sw" title="Pick color"><input type="color" data-s="${s}" data-k="dimColor" aria-label="Overlay color"><i></i></label><input class="hex" data-s="${s}" data-hk="dimColor" maxlength="7" spellcheck="false" aria-label="Overlay hex"></div></div>`;
+};
+$('#gShared').innerHTML=shared('g');$('#oShared').innerHTML=shared('o');$('#gOverlay').innerHTML=overlay('g');$('#oOverlay').innerHTML=overlay('o');
 
 // frames + layers
 world.innerHTML=rowLabels()+cards.map((c,i)=>`<div class="frame" data-card="${i}" tabindex="0" role="button" aria-label="${c.name}, ${c.w} by ${c.h}" style="left:${c.fx}px;top:${c.fy}px;width:${c.w}px;height:${c.h}px"><div class="lbl"><b>${c.label}</b><u class="own" hidden title="Has overrides">●</u></div><button class="fexp" data-open="${i}" title="Open editor" aria-label="Open editor for ${c.name}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg></button><span class="fdim">${c.w} × ${c.h}</span><canvas width="${c.w}" height="${c.h}"></canvas></div>`).join('');
@@ -138,8 +145,9 @@ function drawNow(c,cv,k){
   if(img){const g=geom(c);ctx.drawImage(cv===c.cv&&imgPrev&&imgPrevOf===img?imgPrev:img,(W-g.dw)/2+c.x,(H-g.dh)/2+c.y,g.dw,g.dh)}
   const dim=+eff(c,'dim'),pos=eff(c,'pos'),align=eff(c,'align'),subAlign=eff(c,'subAlign');
   if(dim>0){
-    if(pos==='center'){ctx.fillStyle=`rgba(0,0,0,${dim*.55})`;ctx.fillRect(0,0,W,H)}
-    else{const top=pos==='top';const gr=ctx.createLinearGradient(0,top?0:H,0,top?H*.7:H*.3);gr.addColorStop(0,`rgba(0,0,0,${dim})`);gr.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=gr;ctx.fillRect(0,0,W,H)}
+    const dc=eff(c,'dimColor');
+    if(pos==='center'){ctx.fillStyle=rgba(dc,dim*.55);ctx.fillRect(0,0,W,H)}
+    else{const top=pos==='top';const gr=ctx.createLinearGradient(0,top?0:H,0,top?H*.7:H*.3);gr.addColorStop(0,rgba(dc,dim));gr.addColorStop(1,rgba(dc,0));ctx.fillStyle=gr;ctx.fillRect(0,0,W,H)}
   }
   const title=+eff(c,'size')>0?String(eff(c,'title')).trim():'',sub=+eff(c,'subSize')>0?G.sub.trim():'',font=G.font;
   const pT=m*+eff(c,'padT'),pR=m*+eff(c,'padR'),pB=m*+eff(c,'padB'),pL=m*+eff(c,'padL'),maxW=Math.max(40,W-pL-pR);
@@ -166,14 +174,16 @@ function drawNow(c,cv,k){
   // title and subtitle are aligned each on its own (Title align, Subtitle align) within the same text width
   const xOf=a=>a==='center'?pL+maxW/2:a==='right'?W-pR:pL,taOf=a=>a==='center'||a==='right'?a:'left';
   const ax=xOf(align),sax=xOf(subAlign);ctx.textAlign=taOf(align);ctx.textBaseline='top';
-  if(eff(c,'shadow')){ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=m*.02*k;ctx.shadowOffsetY=m*.004*k}
+  // title and subtitle each have their own shadow switch
+  const shade=on=>{if(on){ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=m*.02*k;ctx.shadowOffsetY=m*.004*k}else{ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0}};
+  shade(eff(c,'shadow'));
   // the canvas adds the spacing after the last letter too; shift right- and center-aligned lines back by it
   const lsx=(px,a=align)=>a==='right'?px:a==='center'?px/2:0;
   const tls=size*+G.ls;ctx.fillStyle=rgba(G.color,G.colorO);ctx.font=`${weight} ${size}px "${font}"`;ctx.letterSpacing=tls+'px';
   for(const l of lines){ctx.fillText(l,ax+lsx(tls),y+(lh-size)/2);y+=lh}
   if(cv===c.cv&&c===ed)updEdBg();
   if(cv===c.cv)c.gapBox=gap>0?{t:y,h:gap,l:pL,r:pR}:null;
-  if(subLines.length){y+=gap;ctx.fillStyle=rgba(G.subColor,G.subColorO);ctx.font=subFontStr;ctx.letterSpacing=subLsPx+'px';ctx.textAlign=taOf(subAlign);for(const l of subLines){ctx.fillText(l,sax+lsx(subLsPx,subAlign),y+(slh-ss)/2,maxW);y+=slh}}
+  if(subLines.length){y+=gap;shade(eff(c,'subShadow'));ctx.fillStyle=rgba(G.subColor,G.subColorO);ctx.font=subFontStr;ctx.letterSpacing=subLsPx+'px';ctx.textAlign=taOf(subAlign);for(const l of subLines){ctx.fillText(l,sax+lsx(subLsPx,subAlign),y+(slh-ss)/2,maxW);y+=slh}}
   ctx.letterSpacing='0px';
 }
 function drawAll(){cards.forEach(c=>draw(c));saveSoon()}
@@ -233,12 +243,14 @@ function paint(el){const a=+el.min||0,b=+el.max||100,v=+el.value;el.style.setPro
 document.addEventListener('input',e=>{if(e.target.type==='range'){paint(e.target);if(e.target.dataset.k==='gap')setTimeout(updateGuides,0)}});
 const rgba=(h,o)=>{const n=parseInt(h.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${o})`};
 function syncColors(){
-  document.querySelectorAll('[data-hk]').forEach(el=>{const k=el.dataset.hk;if(el!==document.activeElement)el.value=G[k].slice(1).toUpperCase();const sw=el.parentNode.querySelector('.sw i');sw.style.background=rgba(G[k],G[k+'O']??1)});
+  document.querySelectorAll('[data-hk]').forEach(el=>{const k=el.dataset.hk,o=el.dataset.s==='o'&&sel,v=o?eff(sel,k):G[k],mixed=o&&sels.some(x=>eff(x,k)!==v);
+    if(el!==document.activeElement){el.value=mixed?'':v.slice(1).toUpperCase();el.placeholder=mixed?'Mixed':''}
+    const sw=el.parentNode.querySelector('.sw i');sw.style.setProperty('--swc',rgba(v,G[k+'O']??1))});
   document.querySelectorAll('[data-ok]').forEach(el=>{if(el!==document.activeElement)el.value=Math.round(G[el.dataset.ok]*100)});
 }
 document.addEventListener('change',e=>{
   const n=e.target;
-  if(n.dataset&&n.dataset.hk){let h=String(n.value).trim().replace(/^#/,'');if(/^[0-9a-f]{3}$/i.test(h))h=h.split('').map(c=>c+c).join('');if(/^[0-9a-f]{6}$/i.test(h))set('g',n.dataset.hk,'#'+h.toLowerCase());else syncUI();return}
+  if(n.dataset&&n.dataset.hk){let h=String(n.value).trim().replace(/^#/,'');if(/^[0-9a-f]{3}$/i.test(h))h=h.split('').map(c=>c+c).join('');if(/^[0-9a-f]{6}$/i.test(h))set(n.dataset.s||'g',n.dataset.hk,'#'+h.toLowerCase());else syncUI();return}
   if(n.dataset&&n.dataset.ok){const v=parseFloat(String(n.value).replace(',','.'));if(isNaN(v))syncUI();else set('g',n.dataset.ok,Math.max(0,Math.min(100,v))/100)}
 });
 document.addEventListener('keydown',e=>{const n=e.target;if(n.dataset&&(n.dataset.hk||n.dataset.ok)){if(e.key==='Enter')n.blur();if(e.key==='Escape'){syncUI();n.blur()}if(n.dataset.ok&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();n.value=Math.max(0,Math.min(100,(parseFloat(n.value)||0)+(e.key==='ArrowUp'?1:-1)*(e.shiftKey?10:1)));n.dispatchEvent(new Event('change',{bubbles:true}))}}});
@@ -278,13 +290,14 @@ function syncUI(){
     const mixed=s==='o'&&sels.some(x=>eff(x,k)!==v);
     if(el!==document.activeElement){el.value=mixed?'':String(Math.round(v*1000)/10);el.placeholder=mixed?'Mixed':''}
   });
-  $('#oShared').querySelectorAll('[data-g]').forEach(g=>g.classList.toggle('ovr',sels.some(x=>PADS.some(([k])=>x.ov[k]!==undefined))));
-  $('#oShared').querySelectorAll('[data-f]').forEach(f=>f.classList.toggle('ovr',sels.some(x=>x.ov[f.dataset.f]!==undefined)));
+  document.querySelectorAll('.oscope [data-g]').forEach(g=>g.classList.toggle('ovr',sels.some(x=>PADS.some(([k])=>x.ov[k]!==undefined))));
+  document.querySelectorAll('.oscope [data-f]').forEach(f=>f.classList.toggle('ovr',sels.some(x=>x.ov[f.dataset.f]!==undefined)));
   // a global text style row is blue while it no longer follows its Settings default
   $('#pGlobal').querySelectorAll('[data-s="g"][data-k]').forEach(el=>{if(DMAP[el.dataset.k])el.closest('.prow').classList.toggle('ovr',ownG(el.dataset.k))});
   $('#eShared').querySelectorAll('[data-f]').forEach(f=>f.classList.toggle('ovr',sels.some(x=>x.exp[f.dataset.f]!==undefined)));
   cards.forEach(c=>{c.own.hidden=!Object.keys(c.ov).length&&!Object.keys(c.exp).length;c.el.classList.toggle('sel',sels.includes(c))});
   world.querySelectorAll('.rlbl').forEach(l=>l.classList.toggle('sel',netSel(l.dataset.net)));
+  fcSync();
   document.querySelectorAll('input[type=range]').forEach(paint);syncColors();markImg();updateGuides();if($('#nets').firstChild)syncNets();
   $('#pGlobal').hidden=!!sel;$('#pFrame').hidden=!sel;
   const multi=sels.length>1;$('#imgSec').hidden=multi;
@@ -340,14 +353,14 @@ document.addEventListener('keydown',e=>{const n=e.target;if(!n.classList||!n.cla
 document.addEventListener('keydown',e=>{const n=e.target;if(n.classList&&(n.classList.contains('num')||n.classList.contains('pin'))){if(e.key==='Enter')n.blur();if(e.key==='Escape'){syncUI();n.blur()}}});
 document.addEventListener('dblclick',e=>{
   if(e.target.closest('#imgRow.ovr .pl')){if(sel){sel.x=0;sel.y=0;setZoom(sel,1)}return}
-  const cell=e.target.closest('#oShared .pcell.ovr span');
+  const cell=e.target.closest('.oscope .pcell.ovr span');
   if(cell){const k=cell.parentNode.dataset.f;sels.forEach(x=>{delete x.ov[k];draw(x)});syncUI();saveSoon();return}
   // a blue global text style label goes back to its Settings default
   const gp=e.target.closest('#pGlobal .prow.ovr>.pl');
   if(gp){const keys=[...gp.parentNode.querySelectorAll('[data-s="g"][data-k]')].map(el=>el.dataset.k).filter(k=>DMAP[k]);if(keys.length){resetGlobal(keys);return}}
   const ep=e.target.closest('#eShared .ovr>.pl');
   if(ep){const k=ep.parentNode.dataset.f;sels.forEach(x=>delete x.exp[k]);syncUI();saveSoon();return}
-  const pl=e.target.closest('#oShared .ovr>.pl');if(!pl)return;
+  const pl=e.target.closest('.oscope .ovr>.pl');if(!pl)return;
   const row=pl.parentNode,keys=row.dataset.g==='pad'?PADS.map(p=>p[0]):[row.dataset.f];
   sels.forEach(x=>{keys.forEach(k=>delete x.ov[k]);draw(x)});syncUI();saveSoon();
 });
@@ -590,13 +603,14 @@ function restore(str){
   layout();renderNets();loadFont();drawAll();syncUI();if(ed)fitEd();
   H.last=snap();H.busy=false;saveSettings();histUI();
 }
-function undo(){if(exporting)return;histCommit();if(!H.undo.length)return;H.redo.push(H.last);restore(H.undo.pop());toast('Undo')}
-function redo(){if(exporting)return;histCommit();if(!H.redo.length)return;H.undo.push(H.last);restore(H.redo.pop());toast('Redo')}
+function undo(){if(exporting)return;fcClose();histCommit();if(!H.undo.length)return;H.redo.push(H.last);restore(H.undo.pop());toast('Undo')}
+function redo(){if(exporting)return;fcClose();histCommit();if(!H.redo.length)return;H.undo.push(H.last);restore(H.redo.pop());toast('Redo')}
 $('#undoBtn').onclick=undo;$('#redoBtn').onclick=redo;
 // ⌘Z / ⇧⌘Z arrive from the app menu: in a text field they edit the text, elsewhere the canvas history
 if(window.__native)__native.listen('menu',e=>{const id=e.payload;if(id==='settings'){if(!SETWIN)openSet();return}if(editingText())document.execCommand(id);else if(SETWIN)return;else if(id==='undo')undo();else redo()});
 // one rule for both paths: ⌘Z edits text in a text, password or search field and a textarea
-function editingText(){const a=document.activeElement;return !!a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&['text','password','search'].includes(a.type)))}
+// a font combo is a picker, not text: ⌘Z there undoes the editor (its search text is not worth an undo)
+function editingText(){const a=document.activeElement;return !!a&&!a.classList.contains('fcin')&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&['text','password','search'].includes(a.type)))}
 document.addEventListener('keydown',e=>{
   if(!(e.metaKey||e.ctrlKey)||e.altKey)return;
   const k=e.key.toLowerCase();if(k!=='z'&&k!=='y')return;
@@ -611,6 +625,8 @@ function loadSettings(){
   if(o.G&&typeof o.G.pad==='number'&&o.G.padT===undefined)PADS.forEach(([k])=>G[k]=o.G.pad);
   // one Align used to place both texts: settings saved before the split keep the subtitle where it was
   if(o.G&&o.G.subAlign===undefined&&typeof o.G.align==='string')G.subAlign=o.G.align;
+  // one Text shadow used to cover both texts: older settings keep it on the subtitle too
+  if(o.G&&o.G.subShadow===undefined&&typeof o.G.shadow==='boolean')G.subShadow=o.G.shadow;
   if(o.X)for(const k in XDEF)if(typeof o.X[k]===typeof XDEF[k])X[k]=o.X[k];
   // settings saved before the three levels: a global key that differs from its default counts as changed here
   G.own=o.G&&Array.isArray(o.G.own)?o.G.own.filter(k=>GDK.includes(k)):GDK.filter(k=>G[k]!==defOf(k));followDefaults();
@@ -618,7 +634,7 @@ function loadSettings(){
   if(!Array.isArray(X.closedSecs))X.closedSecs=[];X.closedSecs=X.closedSecs.filter(n=>typeof n==='string');
   if(!Array.isArray(X.order))X.order=[...XDEF.order];X.order=X.order.filter(n=>typeof n==='string');
   const byId=c=>Array.isArray(o.cards)?o.cards.find(s=>s&&(s.id===c.id||ALIAS[s.id]===c.id)):null;
-  cards.forEach(c=>{const s=byId(c);if(s&&s.hidden===true)c.hidden=true;if(s&&s.exp&&typeof s.exp==='object')EXK.forEach(k=>{if(typeof s.exp[k]===typeof XDEF[k])c.exp[k]=s.exp[k]});if(s&&s.ov&&typeof s.ov==='object'){OVK.forEach(k=>{if(typeof s.ov[k]===typeof DEF[k])c.ov[k]=s.ov[k]});if(typeof s.ov.pad==='number')PADS.forEach(([k])=>{if(c.ov[k]===undefined)c.ov[k]=s.ov.pad});if(s.ov.subAlign===undefined&&typeof s.ov.align==='string')c.ov.subAlign=s.ov.align}});
+  cards.forEach(c=>{const s=byId(c);if(s&&s.hidden===true)c.hidden=true;if(s&&s.exp&&typeof s.exp==='object')EXK.forEach(k=>{if(typeof s.exp[k]===typeof XDEF[k])c.exp[k]=s.exp[k]});if(s&&s.ov&&typeof s.ov==='object'){OVK.forEach(k=>{if(typeof s.ov[k]===typeof DEF[k])c.ov[k]=s.ov[k]});if(typeof s.ov.pad==='number')PADS.forEach(([k])=>{if(c.ov[k]===undefined)c.ov[k]=s.ov.pad});if(s.ov.subAlign===undefined&&typeof s.ov.align==='string')c.ov.subAlign=s.ov.align;if(s.ov.subShadow===undefined&&typeof s.ov.shadow==='boolean')c.ov.subShadow=s.ov.shadow}});
   sels=Array.isArray(o.sels)?cards.filter(c=>o.sels.some(id=>id===c.id||ALIAS[id]===c.id)):[];sel=sels[sels.length-1]||null;
   o.byId=byId;return o;
 }
@@ -847,7 +863,8 @@ async function exportJob(fn){
   const need=[vis.some(c=>+eff(c,'size')>0&&String(eff(c,'title')).trim())&&[G.font,G.weight],G.sub.trim()&&vis.some(c=>+eff(c,'subSize')>0)&&[G.subFont,G.subWeight]].filter(Boolean);
   await Promise.all(need.map(([f,w])=>document.fonts.load(`${w} 40px "${f}"`).catch(()=>{})));
   const faceOk=f=>[...document.fonts].some(x=>x.family.replace(/^["']|["']$/g,'')===f&&x.status==='loaded');
-  const miss=need.map(([f])=>f).filter(f=>!faceOk(f));
+  // a system family has no FontFace: it is on this Mac, so it is drawn
+  const sys=new Set(sysOnly()),miss=need.map(([f])=>f).filter(f=>!sys.has(f)&&!faceOk(f));
   if(miss.length&&!await ask('Font not loaded',`${[...new Set(miss)].join(', ')} has not loaded (no network?). Export with a fallback font?`,'Export anyway')){done();return}
   animHold=true;xprog('Exporting…');
   try{await fn()}finally{done();if($('#dtoast').classList.contains('busy'))doneHide()}
@@ -1046,17 +1063,88 @@ $('#bugMail').onclick=e=>{
   $('#bugMail').href=mailUrl();
   if(window.__native){e.preventDefault();__native.invoke('open_mail',{url:mailUrl()}).catch(()=>toast('Could not open the mail app'))}
 };
-// fonts: built-in, Google Fonts by name, uploaded files (stored in IndexedDB)
+// fonts: built-in, Google Fonts by name, uploaded files (stored in IndexedDB), and the fonts installed on this Mac
+// (System: names from font_families in lib.rs, drawn by family name, never stored; empty in a plain browser)
 const BUILTIN=['Inter','Onest','Montserrat','Unbounded','Rubik','Oswald','Playfair Display'];
-let upFonts=[];
-const allFonts=()=>[...BUILTIN,...X.gfonts,...upFonts.map(f=>f.name)];
+let upFonts=[],sysFonts=[];
+const ownFonts=()=>[...BUILTIN,...X.gfonts,...upFonts.map(f=>f.name)];
+// a system family with the name of one of the user's fonts is that font
+const sysOnly=()=>{const own=new Set(ownFonts());return sysFonts.filter(f=>!own.has(f))};
+const allFonts=()=>[...ownFonts(),...sysOnly()];
+const loadSysFonts=async()=>{if(!window.__native)return;try{const v=await __native.invoke('font_families');if(Array.isArray(v))sysFonts=v.filter(n=>typeof n==='string')}catch(_){}};
 const escH=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function renderFonts(){
-  const opts=allFonts().map(f=>`<option>${escH(f)}</option>`).join('');
+  const sys=sysOnly(),opts=ownFonts().map(f=>`<option>${escH(f)}</option>`).join('')+(sys.length?`<optgroup label="System">${sys.map(f=>`<option>${escH(f)}</option>`).join('')}</optgroup>`:'');
   document.querySelectorAll('select[data-k="font"],select[data-k="subFont"],select[data-k="dfont"],select[data-k="dsubFont"]').forEach(el=>{el.innerHTML=opts;el.value=(el.dataset.s==='x'?X:G)[el.dataset.k]});
-  $('#fontList').innerHTML=allFonts().map(f=>{const src=BUILTIN.includes(f)?'Built-in':X.gfonts.includes(f)?'Google':'Uploaded';
-    return `<div class="frow"><span style="font-family:'${escH(f)}',sans-serif">${escH(f)}</span><small>${src}</small>${src==='Built-in'?'':`<button class="ibtn" data-rmfont="${escH(f)}" title="Remove ${escH(f)}" aria-label="Remove ${escH(f)}"><svg width="12" height="12" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.5"><path d="M3 3l8 8M11 3l-8 8"/></svg></button>`}</div>`}).join('');
+  $('#fontList').innerHTML=ownFonts().map(f=>{const src=BUILTIN.includes(f)?'Built-in':X.gfonts.includes(f)?'Google':'Uploaded';
+    return `<div class="frow"><span style="font-family:'${escH(f)}',sans-serif">${escH(f)}</span><small>${src}</small>${src==='Built-in'?'':`<button class="ibtn" data-rmfont="${escH(f)}" title="Remove ${escH(f)}" aria-label="Remove ${escH(f)}"><svg width="12" height="12" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.5"><path d="M3 3l8 8M11 3l-8 8"/></svg></button>`}</div>`}).join('')
+    +(sys.length?`<div class="frow"><span>System fonts</span><small>${sys.length}</small></div>`:'');
+  fcSync();
 }
+// font combo: a search field over each font select (the select stays, hidden, and keeps the value for set/syncUI);
+// typing filters the fonts (Russian layout keys read as English), ↑/↓ move, Enter applies, Esc puts the font back.
+// One shared list (#fontMenu, fixed, so no panel clips it), styled as the dark menus.
+const RUK='йцукенгшщзхъфывапролджэячсмитьбю',ENK="qwertyuiop[]asdfghjkl;'zxcvbnm,.";
+const toEnKeys=t=>[...t].map(c=>{const i=RUK.indexOf(c);return i<0?c:ENK[i]}).join('');
+const fmenu=document.createElement('div');fmenu.className='zmenu fmenu';fmenu.id='fontMenu';fmenu.setAttribute('role','listbox');fmenu.hidden=true;document.body.appendChild(fmenu);
+let fc=null; // the open combo: {inp, sel, items, act}
+function fcSync(){document.querySelectorAll('.fcin').forEach(i=>{if(!fc||fc.inp!==i)i.value=i._sel.value})}
+function fcAct(i){
+  if(!fc)return;fc.act=Math.max(0,Math.min(fc.items.length-1,i));
+  fmenu.querySelectorAll('.act').forEach(b=>b.classList.remove('act'));
+  const b=fmenu.querySelector(`[data-fo="${fc.act}"]`);
+  if(b){b.classList.add('act');fc.inp.setAttribute('aria-activedescendant',b.id);
+    // only when the row is out of sight, and only as far as needed (scrollIntoView put it at the top)
+    const pad=6,top=b.offsetTop-pad,bot=b.offsetTop+b.offsetHeight+pad;
+    if(top<fmenu.scrollTop)fmenu.scrollTop=top;else if(bot>fmenu.scrollTop+fmenu.clientHeight)fmenu.scrollTop=bot-fmenu.clientHeight}
+  else fc.inp.removeAttribute('aria-activedescendant');
+}
+function fcRender(q){
+  const t=q.trim().toLowerCase(),e=toEnKeys(t),hit=f=>{const n=f.toLowerCase();return !t||n.includes(t)||n.includes(e)};
+  const own=ownFonts().filter(hit),sys=sysOnly().filter(hit),cur=fc.sel.value;fc.items=[...own,...sys];
+  const b=(f,i)=>`<button type="button" role="option" id="fo${i}" tabindex="-1" data-fo="${i}" aria-selected="${f===cur}">${escH(f)}</button>`;
+  fmenu.innerHTML=fc.items.length?own.map(b).join('')+(sys.length?'<div class="fmh" role="presentation">System</div>'+sys.map((f,j)=>b(f,own.length+j)).join(''):''):'<div class="fmh">No fonts found</div>';
+  fcPlace();fcAct(t?0:Math.max(0,fc.items.indexOf(cur)));
+}
+// under the field, or above it when there is more room there; never past the window
+function fcPlace(){
+  if(!fc)return;const r=fc.inp.getBoundingClientRect(),below=innerHeight-r.bottom-8,above=r.top-8,up=below<200&&above>below;
+  const w=Math.max(r.width,200);fmenu.style.width=w+'px';fmenu.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
+  fmenu.style.maxHeight=Math.max(120,Math.min(320,(up?above:below)-4))+'px';
+  fmenu.style.top=(up?r.top-4-fmenu.offsetHeight:r.bottom+4)+'px';
+}
+function fcOpen(inp){
+  if(fc&&fc.inp===inp)return;fcClose();
+  fc={inp,sel:inp._sel,items:[],act:0};fmenu.hidden=false;fmenu.scrollTop=0;inp.setAttribute('aria-expanded','true');fcRender('');inp.select();
+}
+function fcClose(){
+  if(!fc)return;const {inp}=fc;fc=null;fmenu.hidden=true;fmenu.innerHTML='';
+  inp.setAttribute('aria-expanded','false');inp.removeAttribute('aria-activedescendant');inp.value=inp._sel.value;
+}
+function fcPick(i){
+  if(!fc)return;const f=fc.items[i],sel=fc.sel;if(f===undefined)return;
+  if(sel.value!==f){sel.value=f;sel.dispatchEvent(new Event('input',{bubbles:true}))}
+  fcClose();sel.previousElementSibling.select();
+}
+document.querySelectorAll('select[data-k="font"],select[data-k="subFont"],select[data-k="dfont"],select[data-k="dsubFont"]').forEach(sel=>{
+  const i=document.createElement('input');i.type='text';i.className='fcin';i._sel=sel;i.spellcheck=false;i.autocomplete='off';
+  [['role','combobox'],['aria-autocomplete','list'],['aria-expanded','false'],['aria-controls','fontMenu'],['aria-label',sel.getAttribute('aria-label')]].forEach(([a,v])=>i.setAttribute(a,v));
+  sel.before(i);sel.hidden=true;sel.tabIndex=-1;sel.setAttribute('aria-hidden','true');
+  i.addEventListener('focus',()=>fcOpen(i));
+  i.addEventListener('mousedown',()=>{if(document.activeElement===i&&!fc)setTimeout(()=>fcOpen(i))});
+  i.addEventListener('blur',fcClose);
+  i.addEventListener('input',()=>{if(!fc){fcOpen(i)}fcRender(i.value)});
+  i.addEventListener('keydown',e=>{
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!fc)return fcOpen(i);fcAct(fc.act+(e.key==='ArrowDown'?1:-1))}
+    else if(e.key==='Enter'&&fc){e.preventDefault();fcPick(fc.act)}
+    else if(e.key==='Escape'&&fc){e.preventDefault();e.stopPropagation();fcClose();i.select()}
+  });
+});
+fmenu.addEventListener('mousedown',e=>e.preventDefault()); // the field keeps the focus
+fmenu.addEventListener('click',e=>{const b=e.target.closest('[data-fo]');if(b)fcPick(+b.dataset.fo)});
+fmenu.addEventListener('mousemove',e=>{const b=e.target.closest('[data-fo]');if(b&&fc&&+b.dataset.fo!==fc.act)fcAct(+b.dataset.fo)});
+document.addEventListener('scroll',e=>{if(fc&&e.target!==fmenu)fcPlace()},true);
+addEventListener('resize',()=>fcPlace());
 function linkGoogle(name){
   const fam=name.trim().replace(/ +/g,'+');
   const tries=[`${fam}:wght@100..900`,`${fam}:wght@400;700`,fam];
@@ -1074,7 +1162,7 @@ async function addGoogle(){
   const name=$('#gfName').value.trim().replace(/\s+/g,' ');
   if(!/^[A-Za-z0-9 ]{2,60}$/.test(name))return toast('Type a font name, e.g. Manrope');
   const proper=name.replace(/\b\w/g,c=>c.toUpperCase());
-  if(allFonts().some(f=>f.toLowerCase()===proper.toLowerCase()))return toast('Already added');
+  if(ownFonts().some(f=>f.toLowerCase()===proper.toLowerCase()))return toast('Already added');
   $('#gfAdd').disabled=true;
   const ok=await linkGoogle(proper);
   let found=false;if(ok){try{found=(await document.fonts.load(`400 20px "${proper}"`,'AaАа')).length>0}catch(_){}}
@@ -1120,7 +1208,7 @@ async function reloadUpFonts(){
   fontFallback();renderFonts();saveSoon();
 }
 async function initFonts(){
-  X.gfonts.forEach(n=>linkGoogle(n));
+  X.gfonts.forEach(n=>linkGoogle(n));await loadSysFonts();
   const saved=await idb('readonly',s=>s.get('fonts')).catch(()=>null);
   if(Array.isArray(saved))for(const f of saved){try{const ff=await registerUp(f.name,f.buf.slice(0));upFonts.push({name:f.name,buf:f.buf,ff})}catch(_){upBroken.push({name:f.name,buf:f.buf})}}
   ['dfont','dsubFont','font','subFont'].forEach(k=>{const o=k[0]==='d'?X:G;if(!allFonts().includes(o[k]))o[k]='Inter'});
@@ -1456,7 +1544,7 @@ side.addEventListener('contextmenu',e=>{
     const k=lab.closest('[data-f]').dataset.f,on=sels.some(x=>x.exp[k]!==undefined);
     return openMenu(e,[{label:'Reset to global',disabled:!on,fn:()=>{sels.forEach(x=>delete x.exp[k]);syncUI();saveSoon()}}]);
   }
-  if(lab.closest('#oShared')){
+  if(lab.closest('.oscope')){
     const cell=lab.closest('.pcell'),row=lab.closest('[data-g],[data-f]');
     const keys=cell?[cell.dataset.f]:row.dataset.g==='pad'?PADS.map(p=>p[0]):[row.dataset.f];
     const on=sels.some(x=>keys.some(k=>x.ov[k]!==undefined));
@@ -1516,7 +1604,7 @@ function gapGuides(){
   let row=guideHold&&guideHold.gap?guideHold.row:null;
   if(!row){const f=a&&a.closest&&a.closest('[data-f="gap"]');if(f)row=f}
   if(!row)row=document.querySelector('[data-f="gap"]:hover');
-  const targets=!row?[]:row.closest('#oShared')?sels:cards.filter(c=>!c.hidden);
+  const targets=!row?[]:row.closest('.oscope')?sels:cards.filter(c=>!c.hidden);
   cards.forEach(c=>{
     const host=c===ed?edHost:c.el,other=c===ed?c.el:null;if(other){const o=other.querySelector('.gg');if(o)o.remove()}
     let g=host.querySelector('.gg');
@@ -1531,7 +1619,7 @@ function updateGuides(){
   let row=guideHold&&!guideHold.gap?guideHold.row:null,key=guideHold&&!guideHold.gap?guideHold.key:null;
   if(!row){const f=a&&a.closest&&a.closest('[data-g="pad"]');if(f){row=f;key=a.dataset.pk}}
   if(!row){const h=document.querySelector('[data-g="pad"]:hover');if(h){row=h;const c=h.querySelector('.pcell:hover');key=c?c.dataset.f:null}}
-  const scope=row?(row.closest('#oShared')?'o':'g'):null;
+  const scope=row?(row.closest('.oscope')?'o':'g'):null;
   const targets=!row?[]:scope==='o'?sels:cards.filter(c=>!c.hidden);
   cards.forEach(c=>{
     const host=c===ed?edHost:c.el,other=c===ed?c.el:null;if(other){const o=other.querySelector('.pg');if(o)o.remove()}
@@ -1553,6 +1641,7 @@ const HINT_DEF=$('#hud').textContent;
 const HINTS=[
   ['#updBtn','Install the new version and restart'],
   ['#zIn','Zoom in · +'],
+  ['.fcin','Type to search fonts · ↑/↓ to choose · Enter to apply · Esc to keep the current font'],
   ['#zOut','Zoom out · −'],
   ['.phb','Click to fold or unfold this section'],
   ['#resetG','Reset style, title, subtitle and image to the defaults'],
@@ -1564,10 +1653,10 @@ const HINTS=[
   ['#animPlay','Play or pause the animated GIF'],
   ['#imgRow.ovr .pl','Image is moved or scaled · Double-click or right-click to reset scale and position'],
   ['#imgRow .pl','Image scale · Double-click a frame to position the image'],
-  ['#oShared .pcell.ovr span','Overridden · Double-click or right-click to restore the global value'],
-  ['#oShared .pcell span','Padding side · Drag sideways to change · Overrides only the selected frame(s)'],
-  ['#oShared .ovr>.pl','Overridden · Double-click or right-click to restore the global value'],
-  ['#oShared .pl','Change this to override only the selected frame(s)'],
+  ['.oscope .pcell.ovr span','Overridden · Double-click or right-click to restore the global value'],
+  ['.oscope .pcell span','Padding side · Drag sideways to change · Overrides only the selected frame(s)'],
+  ['.oscope .ovr>.pl','Overridden · Double-click or right-click to restore the global value'],
+  ['.oscope .pl','Change this to override only the selected frame(s)'],
   ['#pGlobal .pcell span','Padding side · Drag sideways to change · Shift for steps of 10 · Right-click to reset to default'],
   ['#pGlobal .ovr>.pl','Changed here, no longer follows the Settings default · Double-click or right-click to restore it'],
   ['#pGlobal .pl','Applies to every frame · Right-click to reset to default'],

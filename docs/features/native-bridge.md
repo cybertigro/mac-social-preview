@@ -31,6 +31,7 @@ All in `src-tauri/src/lib.rs`.
 | `reveal` | `path`, `file?` | `open -R path/file` or `open path`, then `open -a Finder` (Finder to the front). Show folder passes the file only when one was saved |
 | events `settings` / `editor` | — | Settings window → editor: settings keys and flags (`toMain`); editor → Settings window: update state ([decision 0007](../decisions/0007-settings-window.md)) |
 | `copy_file` | raw bytes of an exported file | puts them on the general pasteboard under the type read from their first bytes (`uti_of`: `public.png`, `public.jpeg`, `com.compuserve.gif`, `public.mpeg-4`; NSPasteboard via the Objective-C runtime, on the main thread); refuses anything else |
+| `font_families` | — | installed font family names, sorted, hidden (`.`-prefixed) and unquotable names dropped (CoreText); the page draws them by name ([decision 0008](../decisions/0008-system-fonts-by-name.md)) |
 | `open_mail` | `url` | `open mailto:…`; refuses other schemes; fails when no mail app is set up |
 | `pick_folder` | `start?` | native folder dialog titled "Save previews to"; returns the path or null |
 | `key_status` | — | `{openai:bool, google:bool}` from the items' attributes (`security find-generic-password` without `-w`), so no Keychain password prompt; the secret is read only by `ai_request` |

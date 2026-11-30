@@ -227,6 +227,59 @@ fn pasteboard_put(_: &[u8], _: &std::ffi::CStr, _: Option<&std::ffi::CStr>) -> R
     Err("ENOSYS: clipboard is macOS only".into())
 }
 
+/// Font families installed on this Mac (macOS's own, /Library/Fonts, ~/Library/Fonts), sorted, for the font pickers.
+/// WebKit draws them by family name, so only names cross the bridge, never font files.
+/// Hidden families (a leading dot, e.g. `.AppleSystemUIFont`) are dropped: WebKit does not draw them by name;
+/// so are names a CSS font string could not quote safely.
+#[tauri::command]
+fn font_families() -> Vec<String> {
+    let mut v: Vec<String> = system_families()
+        .into_iter()
+        .filter(|n| !n.is_empty() && !n.starts_with('.') && !n.chars().any(|c| c == '"' || c == '\\' || c.is_control()))
+        .collect();
+    v.sort_by_key(|n| n.to_lowercase());
+    v.dedup();
+    v
+}
+
+#[cfg(target_os = "macos")]
+fn system_families() -> Vec<String> {
+    use std::ffi::{c_char, c_void};
+    #[link(name = "CoreText", kind = "framework")]
+    extern "C" {
+        fn CTFontManagerCopyAvailableFontFamilyNames() -> *const c_void;
+    }
+    #[link(name = "CoreFoundation", kind = "framework")]
+    extern "C" {
+        fn CFArrayGetCount(a: *const c_void) -> isize;
+        fn CFArrayGetValueAtIndex(a: *const c_void, i: isize) -> *const c_void;
+        fn CFStringGetCString(s: *const c_void, buf: *mut c_char, size: isize, encoding: u32) -> bool;
+        fn CFRelease(o: *const c_void);
+    }
+    const UTF8: u32 = 0x0800_0100;
+    let mut out = Vec::new();
+    unsafe {
+        let a = CTFontManagerCopyAvailableFontFamilyNames();
+        if a.is_null() {
+            return out;
+        }
+        let mut buf = [0 as c_char; 512];
+        for i in 0..CFArrayGetCount(a) {
+            let s = CFArrayGetValueAtIndex(a, i);
+            if !s.is_null() && CFStringGetCString(s, buf.as_mut_ptr(), buf.len() as isize, UTF8) {
+                out.push(std::ffi::CStr::from_ptr(buf.as_ptr()).to_string_lossy().into_owned());
+            }
+        }
+        CFRelease(a);
+    }
+    out
+}
+
+#[cfg(not(target_os = "macos"))]
+fn system_families() -> Vec<String> {
+    Vec::new()
+}
+
 /// Only `mailto:` links: the bug report opens the user's mail app.
 #[tauri::command]
 fn open_mail(url: String) -> Result<(), String> {
@@ -980,6 +1033,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             home_dir,
+            font_families,
             fs_mkdir,
             fs_exists,
             fs_write,
@@ -1035,6 +1089,16 @@ mod tests {
         assert_eq!(uti_of(b"GIF89a.."), Some(c"com.compuserve.gif"));
         assert_eq!(uti_of(b"\0\0\0\x20ftypisom"), Some(c"public.mpeg-4"));
         assert_eq!(uti_of(b"<html>"), None);
+    }
+
+    /// The installed families come back sorted, without hidden ones, and include a family every Mac has.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn font_families_are_listed() {
+        let v = super::font_families();
+        assert!(v.iter().any(|n| n == "Helvetica Neue"), "{} families", v.len());
+        assert!(v.iter().all(|n| !n.starts_with('.')));
+        assert!(v.windows(2).all(|w| w[0].to_lowercase() <= w[1].to_lowercase()));
     }
 
     /// A PNG lands on a private named pasteboard and reads back byte for byte.

@@ -8,8 +8,14 @@ updated: 2026-11-30
 - Nothing running.
 
 ## Stopped at
+- Restore cursor (not released): every blue (overridden) label shows the `pointer` cursor; blue padding letters keep `ew-resize`. Checked computed cursors in a browser.
+- Font combo (not released): every font picker is a search field with a filtered list; checked in a browser (light/dark, desktop/mobile) and by the self-test (`font_combo`); not tried by hand in the app or the Settings window.
+- System fonts (not released): fonts installed on the Mac are in the font pickers under System, drawn by name ([decision 0008](decisions/0008-system-fonts-by-name.md)). Rust test and self-test pass (276 families); the picker, the Font list row and an export with a system font were not seen by hand.
 - `Social Previews.app` (release, 13.8 MB) builds; Rust tests pass; the background self-test passes every check while the Mac is in use (skips when idle).
 - Independent QA (code reading) found 4 minor bugs, all fixed: Show folder selects a file only for one saved file; AI requests follow no redirects; one ⌘Z text-field rule for menu and keys; the export button says "Save all to folder" from the first paint.
+- Text shadow per text (not released): `shadow` (title) and `subShadow` (subtitle) are separate switches: Shadow in Title style / Subtitle style (global), Title shadow / Subtitle shadow in a frame's Overrides; Layout no longer has Text shadow. Older settings and overrides copy the one Text shadow into both. Controls checked in a browser; the rendered shadow was not compared (the browser pane was hidden, so the canvas did not redraw); check by eye in the app.
+- Color swatch fix (not released): the swatch paints its color and the checkerboard as one layer (`.sw i`, color in `--swc`), so the light checker no longer shows on the rounded corners on a dark field. Not checked at pixel level (the browser screenshot is too coarse); check by eye in the dark theme.
+- Overlay section (not released): Overlay is its own sidebar section in Global settings and in the frame panel, with Opacity and Color (swatch + hex, default black); both override per frame (blue label, double-click or right-click restores). Frame-panel per-frame rows share the `.oscope` class. Checked in a browser (override colors only the selected frame, restore works); not seen in the app.
 - Title and subtitle have Line height and Letter spacing; rendered through `ctx.letterSpacing`, export included.
 - Text style has three levels, Defaults > Global > Overrides ([text-style-levels](features/text-style-levels.md)): a global font, weight, size, line height or letter spacing follows Settings → Fonts → Defaults until it is changed in the global style (then its label is blue). Checked in a browser; released in 0.1.8.
 - Settings has tabs General | Fonts | AI; General shows version and build.

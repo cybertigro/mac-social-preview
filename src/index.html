@@ -79,6 +79,7 @@
         <div class="prow typo"><span class="pl">Line height</span><input type="range" data-s="g" data-k="lh" min="0.8" max="2" step="0.05" aria-label="Title line height"><input class="v num" inputmode="decimal" aria-label="Title line height value"></div>
         <div class="prow typo"><span class="pl">Letter spacing</span><input type="range" data-s="g" data-k="ls" min="-0.1" max="0.3" step="0.005" aria-label="Title letter spacing"><input class="v num" inputmode="decimal" aria-label="Title letter spacing value"></div>
         <div class="prow wide"><span class="pl">Color</span><div class="cp"><label class="sw" title="Pick color"><input type="color" data-s="g" data-k="color" aria-label="Title color"><i></i></label><input class="hex" data-s="g" data-hk="color" maxlength="7" spellcheck="false" aria-label="Title hex"><span class="opw"><input class="op" data-s="g" data-ok="colorO" inputmode="decimal" aria-label="Title opacity"><span>%</span></span></div></div>
+        <div class="prow tog"><span class="pl">Shadow</span><label class="switch"><input type="checkbox" data-s="g" data-k="shadow" aria-label="Title shadow"><span aria-hidden="true"></span></label></div>
       </div>
       <div class="sec">
         <div class="ph">Subtitle style</div>
@@ -89,10 +90,15 @@
         <div class="prow typo"><span class="pl">Line height</span><input type="range" data-s="g" data-k="subLh" min="0.8" max="2" step="0.05" aria-label="Subtitle line height"><input class="v num" inputmode="decimal" aria-label="Subtitle line height value"></div>
         <div class="prow typo"><span class="pl">Letter spacing</span><input type="range" data-s="g" data-k="subLs" min="-0.1" max="0.3" step="0.005" aria-label="Subtitle letter spacing"><input class="v num" inputmode="decimal" aria-label="Subtitle letter spacing value"></div>
         <div class="prow wide"><span class="pl">Color</span><div class="cp"><label class="sw" title="Pick color"><input type="color" data-s="g" data-k="subColor" aria-label="Subtitle color"><i></i></label><input class="hex" data-s="g" data-hk="subColor" maxlength="7" spellcheck="false" aria-label="Subtitle hex"><span class="opw"><input class="op" data-s="g" data-ok="subColorO" inputmode="decimal" aria-label="Subtitle opacity"><span>%</span></span></div></div>
+        <div class="prow tog"><span class="pl">Shadow</span><label class="switch"><input type="checkbox" data-s="g" data-k="subShadow" aria-label="Subtitle shadow"><span aria-hidden="true"></span></label></div>
       </div>
       <div class="sec">
         <div class="ph">Layout</div>
         <div id="gShared"></div>
+      </div>
+      <div class="sec">
+        <div class="ph">Overlay</div>
+        <div id="gOverlay"></div>
       </div>
       <div class="sec">
         <div class="ph">Export settings</div>
@@ -116,7 +122,11 @@
       <div class="sec">
         <div class="ph">Overrides<span class="r"><button class="ibtn" id="resetO" title="Reset to global" aria-label="Reset to global"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a5 5 0 1 0 1.6-3.7"/><path d="M3 2.5v2.8h2.8"/></svg></button></span></div>
         
-        <div id="oShared"></div>
+        <div id="oShared" class="oscope"></div>
+      </div>
+      <div class="sec">
+        <div class="ph">Overlay</div>
+        <div id="oOverlay" class="oscope"></div>
       </div>
       <div class="sec">
         <div class="ph">Export settings</div>

@@ -49,6 +49,22 @@
   });
   await step('window_theme', async () => { await invoke('set_window_theme', { theme: null, rgb: [30, 30, 30] }); return getComputedStyle(document.body).backgroundColor; });
   await step('canvas_letter_spacing', () => 'letterSpacing' in CanvasRenderingContext2D.prototype);
+  // the font combo: typing filters the list (System group included), Esc closes it and keeps the font
+  await step('font_combo', () => {
+    const i = document.querySelector('.fcin'), m = document.querySelector('#fontMenu'); if (!i) return 'FAIL: no combo';
+    const was = i._sel.value; i.value = 'helvetica'; i.dispatchEvent(new Event('input', { bubbles: true }));
+    const hits = [...m.querySelectorAll('[data-fo]')].map((b) => b.textContent), sys = !!m.querySelector('.fmh');
+    i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    const ok = document.querySelectorAll('.fcin').length === 4 && hits.length && hits.every((h) => /helvetica/i.test(h)) && sys && m.hidden && i.value === was && i._sel.value === was;
+    return ok ? hits.length + ' matches for "helvetica"' : 'FAIL: ' + hits.join(', ') + ' / system ' + sys + ' / closed ' + m.hidden + ' / ' + i.value;
+  });
+  // installed fonts are listed (font_families), offered in the pickers under System, and the canvas draws one by name
+  await step('system_fonts', async () => {
+    const v = await invoke('font_families'), sel = document.querySelector('select[data-k="font"]'), g = sel && sel.querySelector('optgroup[label="System"]');
+    const c = document.createElement('canvas').getContext('2d'), w = (f) => { c.font = '40px ' + f; return c.measureText('AaBbWwMm АаЖж').width; };
+    const drawn = w('"Helvetica Neue", monospace') !== w('monospace');
+    return v.length && v.includes('Helvetica Neue') && g && g.children.length && drawn ? v.length + ' families, ' + g.children.length + ' in the picker' : 'FAIL: ' + v.length + ' / ' + !!g + ' / drawn ' + drawn;
+  });
   // every settings label fits its column (open dialogs measured while hidden would read 0, so only visible ones count)
   // a label may be cut with …, but then its hover hint must carry the full text
   await step('labels_fit', () => { const cut = [...document.querySelectorAll('#side .pl')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1); const bad = cut.filter((e) => !(e.title || '').includes(e.textContent.trim())).map((e) => e.textContent); return bad.length ? 'FAIL: no hint for ' + bad.join(', ') : 'cut with hint: ' + (cut.map((e) => e.textContent).join(', ') || 'none'); });
