@@ -1,6 +1,6 @@
 [package]
 name = "social-previews"
-version = "0.1.10"
+version = "0.1.11"
 description = "Social media preview images and video covers from one picture"
 edition = "2021"
 
