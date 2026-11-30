@@ -29,6 +29,7 @@ All in `src-tauri/src/lib.rs`.
 | `fs_write` | raw bytes, `x-path` | writes the file, creating parent folders |
 | `save_download` | raw bytes, `x-name` | writes to `~/Downloads/<name>`, `name 2.ext`… if taken; returns the path |
 | `reveal` | `path`, `file?` | `open -R path/file` or `open path`, then `open -a Finder` (Finder to the front). Show folder passes the file only when one was saved |
+| `copy_file` | raw bytes of an exported file | puts them on the general pasteboard under the type read from their first bytes (`uti_of`: `public.png`, `public.jpeg`, `com.compuserve.gif`, `public.mpeg-4`; NSPasteboard via the Objective-C runtime, on the main thread); refuses anything else |
 | `open_mail` | `url` | `open mailto:…`; refuses other schemes; fails when no mail app is set up |
 | `pick_folder` | `start?` | native folder dialog titled "Save previews to"; returns the path or null |
 | `key_status` | — | `{openai:bool, google:bool}` from the items' attributes (`security find-generic-password` without `-w`), so no Keychain password prompt; the secret is read only by `ai_request` |

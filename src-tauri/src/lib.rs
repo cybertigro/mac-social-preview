@@ -140,6 +140,93 @@ fn reveal(path: String, file: Option<String>) -> Result<(), String> {
     Ok(())
 }
 
+/// The pasteboard type of an exported file, read from its first bytes: PNG, JPEG, GIF or MP4.
+fn uti_of(data: &[u8]) -> Option<&'static std::ffi::CStr> {
+    if data.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some(c"public.png")
+    } else if data.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some(c"public.jpeg")
+    } else if data.starts_with(b"GIF87a") || data.starts_with(b"GIF89a") {
+        Some(c"com.compuserve.gif")
+    } else if data.len() > 8 && &data[4..8] == b"ftyp" {
+        Some(c"public.mpeg-4")
+    } else {
+        None
+    }
+}
+
+/// Puts an exported file (the same bytes Export would save) on the system clipboard under its
+/// own type (NSPasteboard). WKWebView's navigator.clipboard takes PNG only, so the page sends the bytes here.
+#[tauri::command]
+fn copy_file(app: tauri::AppHandle, request: tauri::ipc::Request) -> Result<(), String> {
+    let data = raw_body(&request)?;
+    let uti = uti_of(&data).ok_or("EINVAL: not a PNG, JPEG, GIF or MP4")?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(pasteboard_put(&data, uti, None));
+    })
+    .map_err(err)?;
+    rx.recv().map_err(err)?
+}
+
+#[cfg(target_os = "macos")]
+/// `name`: a named pasteboard instead of the general one (the tests use it, so they never touch the user's clipboard).
+fn pasteboard_put(data: &[u8], uti: &std::ffi::CStr, name: Option<&std::ffi::CStr>) -> Result<(), String> {
+    use std::ffi::{c_char, c_void};
+    #[link(name = "objc")]
+    extern "C" {
+        fn objc_getClass(name: *const c_char) -> *mut c_void;
+        fn sel_registerName(name: *const c_char) -> *const c_void;
+        fn objc_msgSend();
+    }
+    #[link(name = "AppKit", kind = "framework")]
+    extern "C" {}
+    unsafe {
+        let send0: extern "C" fn(*mut c_void, *const c_void) -> *mut c_void = std::mem::transmute(objc_msgSend as *const ());
+        let data_of: extern "C" fn(*mut c_void, *const c_void, *const c_void, usize) -> *mut c_void =
+            std::mem::transmute(objc_msgSend as *const ());
+        let str_of: extern "C" fn(*mut c_void, *const c_void, *const c_char) -> *mut c_void =
+            std::mem::transmute(objc_msgSend as *const ());
+        let set: extern "C" fn(*mut c_void, *const c_void, *mut c_void, *mut c_void) -> bool =
+            std::mem::transmute(objc_msgSend as *const ());
+        let pbc = objc_getClass(c"NSPasteboard".as_ptr());
+        let pb = match name {
+            None => send0(pbc, sel_registerName(c"generalPasteboard".as_ptr())),
+            Some(n) => {
+                let ns = str_of(objc_getClass(c"NSString".as_ptr()), sel_registerName(c"stringWithUTF8String:".as_ptr()), n.as_ptr());
+                let named: extern "C" fn(*mut c_void, *const c_void, *mut c_void) -> *mut c_void =
+                    std::mem::transmute(objc_msgSend as *const ());
+                named(pbc, sel_registerName(c"pasteboardWithName:".as_ptr()), ns)
+            }
+        };
+        if pb.is_null() {
+            return Err("EIO: no pasteboard".into());
+        }
+        let bytes = data_of(
+            objc_getClass(c"NSData".as_ptr()),
+            sel_registerName(c"dataWithBytes:length:".as_ptr()),
+            data.as_ptr() as *const c_void,
+            data.len(),
+        );
+        let kind = str_of(
+            objc_getClass(c"NSString".as_ptr()),
+            sel_registerName(c"stringWithUTF8String:".as_ptr()),
+            uti.as_ptr(),
+        );
+        send0(pb, sel_registerName(c"clearContents".as_ptr()));
+        if set(pb, sel_registerName(c"setData:forType:".as_ptr()), bytes, kind) {
+            Ok(())
+        } else {
+            Err("EIO: the clipboard refused the image".into())
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn pasteboard_put(_: &[u8], _: &std::ffi::CStr, _: Option<&std::ffi::CStr>) -> Result<(), String> {
+    Err("ENOSYS: clipboard is macOS only".into())
+}
+
 /// Only `mailto:` links: the bug report opens the user's mail app.
 #[tauri::command]
 fn open_mail(url: String) -> Result<(), String> {
@@ -595,6 +682,7 @@ pub fn run() {
             save_download,
             reveal,
             open_mail,
+            copy_file,
             pick_folder,
             key_status,
             key_set,
@@ -613,6 +701,48 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn export_types_are_recognised() {
+        use super::uti_of;
+        assert_eq!(uti_of(b"\x89PNG\r\n\x1a\nxx"), Some(c"public.png"));
+        assert_eq!(uti_of(&[0xFF, 0xD8, 0xFF, 0xE0, 0]), Some(c"public.jpeg"));
+        assert_eq!(uti_of(b"GIF89a.."), Some(c"com.compuserve.gif"));
+        assert_eq!(uti_of(b"\0\0\0\x20ftypisom"), Some(c"public.mpeg-4"));
+        assert_eq!(uti_of(b"<html>"), None);
+    }
+
+    /// A PNG lands on a private named pasteboard and reads back byte for byte.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn pasteboard_takes_a_png() {
+        use std::ffi::{c_char, c_void};
+        #[link(name = "objc")]
+        extern "C" {
+            fn objc_getClass(name: *const c_char) -> *mut c_void;
+            fn sel_registerName(name: *const c_char) -> *const c_void;
+            fn objc_msgSend();
+        }
+        let png = b"\x89PNG\r\n\x1a\nnot-really-an-image".to_vec();
+        let name = c"pro.ihar.social-previews.test";
+        super::pasteboard_put(&png, c"public.png", Some(name)).unwrap();
+        unsafe {
+            let str_of: extern "C" fn(*mut c_void, *const c_void, *const c_char) -> *mut c_void =
+                std::mem::transmute(objc_msgSend as *const ());
+            let msg1: extern "C" fn(*mut c_void, *const c_void, *mut c_void) -> *mut c_void =
+                std::mem::transmute(objc_msgSend as *const ());
+            let len: extern "C" fn(*mut c_void, *const c_void) -> usize = std::mem::transmute(objc_msgSend as *const ());
+            let ptr: extern "C" fn(*mut c_void, *const c_void) -> *const u8 = std::mem::transmute(objc_msgSend as *const ());
+            let nss = |s: &std::ffi::CStr| str_of(objc_getClass(c"NSString".as_ptr()), sel_registerName(c"stringWithUTF8String:".as_ptr()), s.as_ptr());
+            let pb = msg1(objc_getClass(c"NSPasteboard".as_ptr()), sel_registerName(c"pasteboardWithName:".as_ptr()), nss(name));
+            let d = msg1(pb, sel_registerName(c"dataForType:".as_ptr()), nss(c"public.png"));
+            assert!(!d.is_null());
+            let got = std::slice::from_raw_parts(ptr(d, sel_registerName(c"bytes".as_ptr())), len(d, sel_registerName(c"length".as_ptr())));
+            assert_eq!(got, &png[..]);
+            let rel: extern "C" fn(*mut c_void, *const c_void) = std::mem::transmute(objc_msgSend as *const ());
+            rel(pb, sel_registerName(c"releaseGlobally".as_ptr()));
+        }
+    }
+
     use super::*;
 
     #[test]

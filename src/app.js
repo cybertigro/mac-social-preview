@@ -20,12 +20,20 @@ const PADS=[['padT','Top','T'],['padR','Right','R'],['padB','Bottom','B'],['padL
 const XDEF={fmt:'jpg',q:0.92,folder:'',folderPicked:false,theme:'auto',scale:'1',sw:320,lw:220,aw:324,aiModel:'',aiShape:'square',left:false,gfonts:[],dfont:'Inter',dweight:'800',dsubFont:'Inter',dsubWeight:'600',dlh:1.1,dls:0,dsubLh:1.3,dsubLs:0,autoUpdate:true,hideHints:false,closedSecs:[],dsize:1,dsubSize:1,order:[...new Set(F.map(f=>f.net))]};
 const $=s=>document.querySelector(s);
 const side=$('#side'),vp=$('#vp'),world=$('#world');
-let G={...DEF},X={...XDEF},img=null,imgURL='',imgSig='',anim=null,sel=null,sels=[],downloads=null,desk=null;
+let G={...DEF,own:[]},X={...XDEF},img=null,imgURL='',imgSig='',anim=null,sel=null,sels=[],downloads=null,desk=null;
 const V={z:1,px:0,py:0,touched:false};
 const cards=F.map(f=>({...f,z:1,x:0,y:0,ov:{},exp:{}}));
 const DMAP={font:'dfont',weight:'dweight',subFont:'dsubFont',subWeight:'dsubWeight',size:'dsize',subSize:'dsubSize',lh:'dlh',ls:'dls',subLh:'dsubLh',subLs:'dsubLs'};
 // a default from Settings wins when set (a number counts even when it is 0)
 const defOf=k=>DMAP[k]&&(typeof X[DMAP[k]]==='number'||X[DMAP[k]])?X[DMAP[k]]:DEF[k];
+// three levels: Settings defaults > global style > frame overrides. A global text style key follows its default
+// until it is changed in the global style; G.own lists the keys changed there
+const GDK=Object.keys(DMAP),DKS=new Set(Object.values(DMAP));
+const ownG=k=>G.own.includes(k);
+// copies the defaults into every global key that still follows them; true when a font or weight changed
+// back to the defaults: the keys follow them again
+function resetGlobal(keys){keys.forEach(k=>G[k]=defOf(k));G.own=G.own.filter(k=>!keys.includes(k));if(keys.some(k=>/font|eight/i.test(k)))loadFont();drawAll();syncUI();saveSoon()}
+function followDefaults(){let f=false;GDK.forEach(k=>{if(!ownG(k)&&G[k]!==defOf(k)){G[k]=defOf(k);if(/ont|eight/.test(k))f=true}});return f}
 const EXK=['fmt','scale','q'];
 const exOf=(c,k)=>c&&c.exp&&c.exp[k]!==undefined?c.exp[k]:X[k];
 const exLabel=c=>{const f=exOf(c,'fmt');return `${f.toUpperCase()} · ${exOf(c,'scale')}x${f==='jpg'?` · ${Math.round(exOf(c,'q')*100)}%`:''}`};
@@ -266,6 +274,8 @@ function syncUI(){
   });
   $('#oShared').querySelectorAll('[data-g]').forEach(g=>g.classList.toggle('ovr',sels.some(x=>PADS.some(([k])=>x.ov[k]!==undefined))));
   $('#oShared').querySelectorAll('[data-f]').forEach(f=>f.classList.toggle('ovr',sels.some(x=>x.ov[f.dataset.f]!==undefined)));
+  // a global text style row is blue while it no longer follows its Settings default
+  $('#pGlobal').querySelectorAll('[data-s="g"][data-k]').forEach(el=>{if(DMAP[el.dataset.k])el.closest('.prow').classList.toggle('ovr',ownG(el.dataset.k))});
   $('#eShared').querySelectorAll('[data-f]').forEach(f=>f.classList.toggle('ovr',sels.some(x=>x.exp[f.dataset.f]!==undefined)));
   cards.forEach(c=>{c.own.hidden=!Object.keys(c.ov).length&&!Object.keys(c.exp).length;c.el.classList.toggle('sel',sels.includes(c))});
   world.querySelectorAll('.rlbl').forEach(l=>l.classList.toggle('sel',netSel(l.dataset.net)));
@@ -284,10 +294,10 @@ function syncUI(){
 let fitKey='',fitRaf=0;
 function fitSoon(){if(!fitRaf)fitRaf=requestAnimationFrame(()=>{fitRaf=0;fitLabels()})}
 function set(s,k,v){
-  if(s==='g'){G[k]=v;if(k==='font'||k==='subFont'||k==='weight'||k==='subWeight')loadFont();drawAll()}
+  if(s==='g'){G[k]=v;if(DMAP[k]&&!ownG(k))G.own=[...G.own,k];if(k==='font'||k==='subFont'||k==='weight'||k==='subWeight')loadFont();drawAll()}
   else if(s==='o'){if(!sels.length)return;sels.forEach(x=>{x.ov[k]=v;draw(x)})}
   else if(s==='e'){if(!sels.length)return;sels.forEach(x=>{x.exp[k]=v})}
-  else{X[k]=v;if(k==='theme')applyTheme();if(k==='hideHints')applyHints()}
+  else{X[k]=v;if(k==='theme')applyTheme();if(k==='hideHints')applyHints();if(DKS.has(k)){if(followDefaults())loadFont();else drawAll()}}
   syncSoon();saveSoon();
 }
 // many inputs per frame (a slider drag) sync the controls once
@@ -326,6 +336,9 @@ document.addEventListener('dblclick',e=>{
   if(e.target.closest('#imgRow.ovr .pl')){if(sel){sel.x=0;sel.y=0;setZoom(sel,1)}return}
   const cell=e.target.closest('#oShared .pcell.ovr span');
   if(cell){const k=cell.parentNode.dataset.f;sels.forEach(x=>{delete x.ov[k];draw(x)});syncUI();saveSoon();return}
+  // a blue global text style label goes back to its Settings default
+  const gp=e.target.closest('#pGlobal .prow.ovr>.pl');
+  if(gp){const keys=[...gp.parentNode.querySelectorAll('[data-s="g"][data-k]')].map(el=>el.dataset.k).filter(k=>DMAP[k]);if(keys.length){resetGlobal(keys);return}}
   const ep=e.target.closest('#eShared .ovr>.pl');
   if(ep){const k=ep.parentNode.dataset.f;sels.forEach(x=>delete x.exp[k]);syncUI();saveSoon();return}
   const pl=e.target.closest('#oShared .ovr>.pl');if(!pl)return;
@@ -335,7 +348,7 @@ document.addEventListener('dblclick',e=>{
 $('#resetG').onclick=async()=>{if(!await ask('Reset to defaults?','Fonts, sizes, colours, layout, title and subtitle go back to their defaults, and the image to the sample picture. Frame overrides stay. Undo brings back the settings and texts, not the image.','Reset'))return;
   if(exporting)return toast('Wait for the export to finish');
   // the state before the reset goes onto the undo stack, so Undo brings the settings and texts back
-  histCommit();const before=H.last;STYLE.forEach(k=>G[k]=defOf(k));G.title=DEF.title;G.sub=DEF.sub;
+  histCommit();const before=H.last;STYLE.forEach(k=>G[k]=defOf(k));G.own=[];G.title=DEF.title;G.sub=DEF.sub;
   // the image: the stored one is forgotten, positions reset, the sample comes back (sample() draws once it loads)
   if(anim){anim.frames.forEach(f=>f.bm.close&&f.bm.close());anim=null}
   if(imgURL&&imgURL.startsWith('blob:'))URL.revokeObjectURL(imgURL);
@@ -560,6 +573,8 @@ function histUI(){$('#undoBtn').disabled=!H.undo.length;$('#redoBtn').disabled=!
 function restore(str){
   const o=JSON.parse(str);H.busy=true;
   Object.keys(G).forEach(k=>delete G[k]);Object.assign(G,DEF,o.G);X.order=o.order;
+  // defaults are not part of the history: keys that follow them take today's defaults
+  if(!Array.isArray(G.own))G.own=[];followDefaults();
   // a font removed since the snapshot falls back to Inter instead of a silent browser default
   ['font','subFont'].forEach(k=>{if(!allFonts().includes(G[k]))G[k]='Inter'});
   // image positions belong to the background they were made on; the background itself is not part of undo
@@ -591,6 +606,8 @@ function loadSettings(){
   // one Align used to place both texts: settings saved before the split keep the subtitle where it was
   if(o.G&&o.G.subAlign===undefined&&typeof o.G.align==='string')G.subAlign=o.G.align;
   if(o.X)for(const k in XDEF)if(typeof o.X[k]===typeof XDEF[k])X[k]=o.X[k];
+  // settings saved before the three levels: a global key that differs from its default counts as changed here
+  G.own=o.G&&Array.isArray(o.G.own)?o.G.own.filter(k=>GDK.includes(k)):GDK.filter(k=>G[k]!==defOf(k));followDefaults();
   if(!Array.isArray(X.gfonts))X.gfonts=[];X.gfonts=X.gfonts.filter(n=>typeof n==='string'&&/^[A-Za-z0-9 ]{2,60}$/.test(n));
   if(!Array.isArray(X.closedSecs))X.closedSecs=[];X.closedSecs=X.closedSecs.filter(n=>typeof n==='string');
   if(!Array.isArray(X.order))X.order=[...XDEF.order];X.order=X.order.filter(n=>typeof n==='string');
@@ -706,6 +723,19 @@ const mime=c=>{const f=exOf(c,'fmt');return f==='png'?'image/png':f==='gif'?'ima
 const blobOf=c=>exOf(c,'fmt')==='gif'?gifBlob(c):exOf(c,'fmt')==='mp4'?mp4Blob(c):new Promise((r,j)=>{const k=+exOf(c,'scale')||1;let cv=c.cv;
   // the on-screen canvas may be drawn from the 2560 px copy (imgPrev); a file is always drawn from the original
   if(k!==1||(imgPrev&&imgPrevOf===img)){cv=document.createElement('canvas');cv.width=c.w*k;cv.height=c.h*k;drawNow(c,cv,k)}else if(dirty.has(c)||c.hidden){dirty.delete(c);drawNow(c)}cv.toBlob(b=>b?r(b):j(new Error('Could not encode '+c.name)),mime(c),+exOf(c,'q'))});
+// copy = the same file Export would save (format, scale, quality); a browser clipboard takes PNG only, so there it is a PNG
+const clipSize=c=>{const k=+exOf(c,'scale')||1;return `${c.w*k}×${c.h*k}`};
+const pngOfFrame=c=>new Promise((r,j)=>{const k=+exOf(c,'scale')||1,cv=document.createElement('canvas');cv.width=c.w*k;cv.height=c.h*k;drawNow(c,cv,k);cv.toBlob(b=>b?r(b):j(new Error('Could not encode '+c.name)),'image/png')});
+const nativeCopy=()=>!!(window.__native&&__native.copyFile);
+async function copyFrame(c){
+  if(exporting)return toast('Wait for the export to finish');
+  try{
+    if(nativeCopy()){toast('Copying…');await __native.copyFile(await blobOf(c));toast(`Copied ${c.name} · ${exLabel(c)} · ${clipSize(c)}`);return}
+    // the blob goes in as a promise, so the copy keeps the click that started it
+    if(!(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write))return toast('Copy is not available here. Use Export frame');
+    await navigator.clipboard.write([new ClipboardItem({'image/png':pngOfFrame(c)})]);toast(`Copied ${c.name} · PNG · ${clipSize(c)}`);
+  }catch(_){toast('Could not copy. Use Export frame')}
+}
 const nameOf=c=>`${slug()}-${c.id}${+exOf(c,'scale')>1?'@'+exOf(c,'scale')+'x':''}.${exOf(c,'fmt')}`;
 async function save(filename,data,fallbackCard){
   if(!downloads){if(fallbackCard&&exOf(fallbackCard,'fmt')==='mp4')return toast('Could not save the video');if(fallbackCard){if(data instanceof Blob)setURL($('#ovImg'),data);else $('#ovImg').src=fallbackCard.cv.toDataURL(mime(fallbackCard),+exOf(fallbackCard,'q'));$('#ov').classList.add('on')}else toast('Downloads are unavailable here. Open it in a browser');return}
@@ -1366,16 +1396,16 @@ side.addEventListener('contextmenu',e=>{
     const cell=lab.closest('.pcell');
     let keys=cell?[cell.dataset.f]:row.dataset.g==='pad'?PADS.map(p=>p[0]):[...row.querySelectorAll('[data-k],[data-hk],[data-ok]')].map(el=>el.dataset.k||el.dataset.hk||el.dataset.ok);
     keys=[...new Set(keys)].filter(k=>k in DEF);if(!keys.length)return;
-    const on=keys.some(k=>G[k]!==defOf(k));
-    return openMenu(e,[{label:'Reset to default',disabled:!on,fn:()=>{keys.forEach(k=>G[k]=defOf(k));if(keys.some(k=>/font|eight/i.test(k)))loadFont();drawAll();syncUI()}}]);
+    const on=keys.some(k=>G[k]!==defOf(k)||ownG(k));
+    return openMenu(e,[{label:'Reset to default',disabled:!on,fn:()=>resetGlobal(keys)}]);
   }
 });
-// scrubbing: drag left/right on a label or value field to change it like a slider
+// scrubbing: drag left/right on a value field or a padding letter to change it like a slider (labels do not scrub)
 {
   let sc=null;
   const pick=t=>{
     const row=t.closest('.prow');
-    if(row&&(t.classList.contains('scrub')||t.classList.contains('num'))){const r=row.querySelector('input[type=range]');if(r)return{kind:'range',el:r}}
+    if(row&&t.classList.contains('num')){const r=row.querySelector('input[type=range]');if(r)return{kind:'range',el:r}}
     const pc=t.closest('.pcell');if(pc&&t.closest('.pcell span'))return{kind:'pin',el:pc.querySelector('.pin')};
     const ow=t.closest('.opw');if(ow)return{kind:'op',el:ow.querySelector('.op')};
     return null;
@@ -1462,14 +1492,13 @@ const HINTS=[
   ['#zSel','Fit the selected frames · Shift+2'],
   ['#animPlay','Play or pause the animated GIF'],
   ['#imgRow.ovr .pl','Image is moved or scaled · Double-click or right-click to reset scale and position'],
-  ['#imgRow .pl','Drag sideways to scale the image · Double-click a frame to position it'],
+  ['#imgRow .pl','Image scale · Double-click a frame to position the image'],
   ['#oShared .pcell.ovr span','Overridden · Double-click or right-click to restore the global value'],
-  ['#oShared .pcell span','Padding side · Change it to override this frame only'],
-  ['#oShared .ovr>.pl.scrub','Overridden · Drag sideways to change · Double-click or right-click to restore the global value'],
+  ['#oShared .pcell span','Padding side · Drag sideways to change · Overrides only the selected frame(s)'],
   ['#oShared .ovr>.pl','Overridden · Double-click or right-click to restore the global value'],
-  ['#oShared .pl.scrub','Drag sideways to change · Changing it overrides only the selected frame(s)'],
   ['#oShared .pl','Change this to override only the selected frame(s)'],
-  ['#pGlobal .pl.scrub,#pGlobal .pcell span','Drag sideways to change · Shift for steps of 10 · Right-click to reset to default'],
+  ['#pGlobal .pcell span','Padding side · Drag sideways to change · Shift for steps of 10 · Right-click to reset to default'],
+  ['#pGlobal .ovr>.pl','Changed here, no longer follows the Settings default · Double-click or right-click to restore it'],
   ['#pGlobal .pl','Applies to every frame · Right-click to reset to default'],
   ['.pin','Padding in % of the short side · ↑/↓ to nudge · Shift for steps of 10'],
   ['.num','Drag sideways or ↑/↓ to change · Shift for steps of 10 · Click to type'],
@@ -1512,8 +1541,11 @@ vp.addEventListener('contextmenu',e=>{
   const n=sels.length,hasOv=sels.some(x=>Object.keys(x.ov).length||Object.keys(x.exp).length);
   const labs=[...new Set(sels.map(exLabel))],expTxt=labs.length===1?labs[0]:'mixed settings';
   openMenu(e,[
-    {label:(n>1?`Export ${n} frames`:'Export frame')+`<small>${expTxt}</small>`,fn:exportSel},
+    {label:(n>1?`Export ${n} frames`:'Export')+`<small>${expTxt}</small>`,fn:exportSel},
+    {label:'Copy to clipboard'+`<small>${n>1?'one frame at a time':nativeCopy()?exLabel(c):'PNG · '+clipSize(c)}</small>`,disabled:n>1,fn:()=>copyFrame(c)},
+    {sep:true},
     {label:'Actual size',key:'Shift+0',fn:()=>zoomToSel(1)},
+    {label:'Focus',key:'Shift+2',fn:()=>zoomToSel()},
     {sep:true},
     {label:'Reset overrides',disabled:!hasOv,fn:()=>{sels.forEach(x=>{x.ov={};x.exp={};draw(x)});syncUI();saveSoon();toast(sels.length>1?'Overrides cleared on selected frames':'Overrides cleared')}}
   ]);
@@ -1552,7 +1584,6 @@ function appIcon(){
 }
 
 // start
-document.querySelectorAll('.prow').forEach(r=>{const l=r.querySelector('.pl');if(l&&r.querySelector('input[type=range]'))l.classList.add('scrub')});
 const saved=loadSettings();
 layout();renderNets();applyLeft();renderFonts();fontsReady=initFonts();setTimeout(()=>{H.last=snap();histUI()},0);
 applyTheme();applyHints();applySw();applyView();syncUI();

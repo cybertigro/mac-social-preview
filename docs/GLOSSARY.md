@@ -10,10 +10,12 @@ updated: 2026-11-30
 | network | сеть, соцсеть, лейбл сети | a group of frames for one social network; its row label selects them all | `.rlbl`, `#nets` |
 | marquee | рамка, выделять рамкой | drag on empty canvas to select frames | `marqMove` in `app.js` |
 | export toast | тост, тост экспорта | bottom toast with progress, then the result and Show folder | `.dtoast`, `dtShow` |
+| copy to clipboard | copy to clipboard, копировать в буфер | frame context-menu item: the same file Export would save (format, scale, quality of the frame's export settings) onto the system clipboard (`copy_file`); one frame at a time | `copyFrame` in `app.js`, `copy_file` in `lib.rs` |
 | export footer | кнопка экспорта в футере, подложка | export button pinned to the bottom of the inspector | `.xfoot` |
 | save folder | папка, локация папки | where exports are written | `X.folder`, `pick_folder` |
 | line height | line height, межстрочный | title / subtitle line box as % of the font size (`G.lh`, `G.subLh`; defaults `X.dlh`, `X.dsubLh`) | `drawNow` in `app.js` |
 | letter spacing | letter spacing, трекинг | extra space between letters as % of the font size, may be negative (`G.ls`, `G.subLs`; defaults `X.dls`, `X.dsubLs`) | `ctx.letterSpacing` in `drawNow` |
+| text style levels | дефолты, глобал, оверрайды, 3 уровня оверрайда | Defaults (Settings → Fonts, `X.d*`) > Global style (`G`) > frame overrides (`c.ov`); a global key in `G.own` no longer follows its default | `DMAP`, `followDefaults`, `G.own` in `app.js`, [text-style-levels](features/text-style-levels.md) |
 | font list | список шрифтов | Settings → Fonts section listing built-in, Google and uploaded fonts, with adding by Google name and uploading files | `#fontList`, `renderFonts` |
 | update button | зелёная кнопка обновления | top bar button shown when a newer release is found; installs it and restarts | `#updBtn`, `updInstall` |
 | align | align, выравнивание | horizontal alignment, set separately for the title (`align`, "Title align") and the subtitle (`subAlign`, "Subtitle align"); both global ("Align" in Title style / Subtitle style) and per frame ("Title align" / "Subtitle align" next to the sizes) | `drawNow`, `shared()` in `app.js` |

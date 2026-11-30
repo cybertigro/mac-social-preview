@@ -46,6 +46,9 @@
     save: async ({ filename, data }) => invoke('save_download', await bytes(data), { headers: { 'x-name': enc(filename) } }),
   };
 
+  // an exported file (PNG, JPEG, GIF, MP4) onto the system clipboard under its own type
+  const copyFile = async (blob) => invoke('copy_file', await bytes(blob));
+
   window.claude = { use: async (name) => (name === 'desktop' ? desktop : name === 'downloads' ? downloads : null) };
-  window.__native = { invoke, listen };
+  window.__native = { invoke, listen, copyFile };
 })();

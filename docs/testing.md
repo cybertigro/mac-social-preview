@@ -13,9 +13,10 @@ updated: 2026-11-30
 Last test review: 2026-11-29 (initial).
 
 ## Run
-- Rust unit tests: `cd src-tauri && cargo test` — percent-decoding of paths, `~` expansion, key validation, keys only reach their provider's host.
+- Rust unit tests: `cd src-tauri && cargo test` — percent-decoding of paths, `~` expansion, key validation, keys only reach their provider's host, export files get their pasteboard type (PNG, JPEG, GIF, MP4), a PNG lands on a private named pasteboard and reads back (never the user's clipboard).
 - JS syntax: `node --check src/app.js src/native.js src/selftest.js`.
 - Self-test of the real window: `scripts/selftest.sh [report-dir]`.
+- The editor in a browser: `.claude/launch.json` config `editor` serves `src/` at http://localhost:8765 (no native side: no saving, copy falls back to a PNG, the browser pane blocks the clipboard). Reload with a query string to skip the cached CSS.
 
 ## Self-test
 - `scripts/selftest.sh` builds with the dev identity (`TAURI_CONFIG` = `tauri.dev.conf.json`), so a run touches only the dev app's data.
@@ -36,6 +37,8 @@ Needs real interaction; unverified until someone does it:
 - AI: save a key, generate, edit, remove the key; error text from the provider.
 - Window size and place come back after quit and relaunch.
 - Light and dark themes; toasts inverted.
+- Frame right-click → Copy to clipboard in each format (JPG, PNG, GIF, MP4) and scale: the toast names the frame, settings and size; paste into Preview / a chat gives the same image as Export; with several frames selected the item is off.
+- Dragging a sidebar label changes nothing; dragging a value field or a padding letter does.
 
 ## Gaps
 - No automated test of the editor's own behavior (rendering, export output, undo); it was verified in the artifact before the port; changes since then are checked by hand.

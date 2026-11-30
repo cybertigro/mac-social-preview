@@ -43,10 +43,13 @@ button{font:inherit;color:inherit}
 .zmenu button::before{content:'';text-align:center}
 .zmenu button:hover,.zmenu button:focus-visible{background:var(--blue);outline:0}
 .zmenu button[aria-checked=true]::before{content:'✓'}
-.zmenu small{color:var(--barMute)}
+.zmenu small{color:var(--barMute);margin-left:10px} /* 16px from the item's text with the 6px grid gap */
 .zmenu button:hover small{color:var(--onAccent)}
 .cmenu:focus{outline:0}
 .cmenu{position:fixed;top:0;left:0;right:auto;min-width:190px;z-index:50}
+/* the check column exists only in a menu that has checkable items; otherwise text starts at the menu's 12px inset */
+.zmenu:not(:has([aria-checked])) button{grid-template-columns:minmax(0,1fr) auto;padding-left:12px}
+.zmenu:not(:has([aria-checked])) button::before{display:none}
 .zmenu button:disabled{opacity:.4;cursor:default;background:transparent}
 .zmenu hr{border:0;border-top:1px solid var(--menuLine);margin:6px 0}
 .main{display:grid;grid-template-columns:var(--lw,220px) minmax(0,1fr) var(--sw,320px);min-height:0;position:relative}
@@ -189,7 +192,7 @@ body.resizing,body.resizing *{cursor:col-resize!important;user-select:none}
 .opw{display:flex;align-items:center;border-left:1px solid var(--line);height:18px;padding-right:6px}
 .op{width:100%;text-align:right;padding:0 2px 0 4px;font-variant-numeric:tabular-nums}
 .opw span{color:var(--mute);font-size:11px}
-.pl.scrub,.num,.pcell span,.opw{cursor:ew-resize}
+.num,.pcell span,.opw{cursor:ew-resize}
 .num:focus,.op:focus{cursor:text}
 body.scrubbing,body.scrubbing *{cursor:ew-resize!important;user-select:none}
 .num{width:100%;text-align:right;background:transparent;border:1px solid transparent;border-radius:5px;padding:3px 5px;height:26px;font:12px Inter,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
