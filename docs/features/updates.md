@@ -30,7 +30,7 @@ Both are signed with the Apple Development identity; the Keychain items are shar
   - Automatically 3 s after launch when Settings → General → "Check automatically after launch" is on (`X.autoUpdate`, default on); quiet: errors and "up to date" show nothing.
   - By hand: Settings → General → "Check for updates"; the status just left of the button says Checking… / You have the latest version / Version x is available / Could not check: … (cut with …, full text on hover)
 - Found: the green "Update to x" button appears at the right of the top bar, and in Settings → General a green "Update to x" takes the place of "Check for updates".
-- Install only on a click of either: `update_install` downloads (progress in the bottom toast, `update-progress` events), replaces the installed app and restarts it. A failure shows "Update failed" and the reason in General.
+- Install only on a click of either: `update_install` downloads (progress in the bottom toast, `update-progress` events), replaces the installed app and restarts it as one instance (`relaunch`: a detached `sh` waits up to 10 s for the old process to end, then `open`s the bundle; the app quits). Tauri's own `restart` runs `open -n -g` while the old process lives, which leaves the new instance on a second Dock icon and in the background; it is used only when the binary is not inside an `.app`. A failure shows "Update failed" and the reason in General.
 - Versions are compared by `version` in `tauri.conf.json` (semver), not by the build number.
 - A self-test never checks: the updater plugin is off and `update_check` refuses.
 

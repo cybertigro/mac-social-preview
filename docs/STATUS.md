@@ -15,7 +15,7 @@ updated: 2026-11-30
 - Settings has tabs General | Fonts | AI; General shows version and build.
 - Updates from GitHub Releases (`cybertigro/mac-social-preview`): auto-check after launch (optional), Check for updates in Settings → General, green Update button in the top bar, install on click. Release with `pnpm release`. v0.1.0 is published with the older install-without-asking behaviour; the full update flow is not tested yet (needs a newer release).
 - Two apps installed: Social Previews Dev (local builds) and Social Previews (release, currently a local release build of 0.1.0 with the new update UI, ready to receive 0.1.1).
-- Latest release 0.1.8: text style levels (Defaults > Global > Overrides), Copy to clipboard in the frame menu (same file as Export), menu order and insets, no scrubbing on labels. Update through the Update button confirmed working on 0.1.7 (2026-11-30).
+- Latest release 0.1.9: one-instance relaunch after an update, transparent launch until the page paints. 0.1.8: text style levels, Copy to clipboard, frame menu, no scrubbing on labels. Update through the Update button confirmed working on 0.1.7 (2026-11-30).
 - Title and subtitle have separate alignment (Title align, Subtitle align; global and per frame). Older saved settings copy the one Align into both.
 - QA pass (interface, logic, resources) on 0.1.6 and a re-QA: every finding of both rounds fixed (1x export from the original photo, image locked during export, hint line width, safe AI history migration, font check, animation idle, focus stack, a11y), released in 0.1.7.
 - The artifact is gone; `src/` is now edited directly and the port script is deleted ([decision 0004](decisions/0004-src-is-the-source.md)).
@@ -26,6 +26,9 @@ updated: 2026-11-30
 - Sidebar labels no longer scrub values; value fields, sliders and padding letters still do.
 
 ## Next
+- Launch: the window stays transparent until the page has painted, so a maximized window no longer grows on screen and no light flash shows before the dark theme; probed with the window list (zoom runs at alpha 0, shown at full size). Released in 0.1.9.
+- Restart after an update relaunches one instance (no second Dock icon), released in 0.1.9. Takes effect from the update after 0.1.9 (the installing app's code restarts): check it when updating 0.1.9 → the next release.
+- Postponed (user, 2026-11-30): Copy to clipboard for several frames. Preferred way: export them with the frame's export settings to a temp folder and put file URLs on the pasteboard (as Finder does; Finder, chats and Mail paste all), plus the first frame as image data for apps that take one image. One frame stays as image data, as now. Check pasting by hand in Finder, Telegram, Slack, Preview, Figma.
 - Manual checklist in [testing.md](testing.md) on the real app.
 - Signing and notarization if the app is to be shared (README tells users to use Open Anyway / `xattr` meanwhile).
 - GitHub repo description and topics are empty (set on GitHub).

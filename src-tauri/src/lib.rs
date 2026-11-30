@@ -482,10 +482,88 @@ async fn update_install(app: tauri::AppHandle, pending: tauri::State<'_, Pending
         )
         .await
         .map_err(err)?;
-    app.restart()
+    relaunch(&app)
+}
+
+/// The .app bundle a binary runs from: `<bundle>.app/Contents/MacOS/<binary>`.
+fn bundle_of(exe: &Path) -> Option<PathBuf> {
+    let macos = exe.parent()?;
+    let contents = macos.parent()?;
+    let bundle = contents.parent()?;
+    (macos.file_name()? == "MacOS" && contents.file_name()? == "Contents" && bundle.extension()? == "app")
+        .then(|| bundle.to_path_buf())
+}
+
+/// Restarts the updated app as one instance. Tauri's `restart` runs `open -n` while this process
+/// still lives, so macOS shows the new instance as a second Dock icon. Instead a detached helper
+/// waits (up to 10 s) for this process to end, then opens the bundle the usual way; this process quits.
+fn relaunch(app: &tauri::AppHandle) -> Result<(), String> {
+    use std::os::unix::process::CommandExt;
+    let Some(bundle) = std::env::current_exe().ok().and_then(|e| bundle_of(&e)) else {
+        app.restart()
+    };
+    Command::new("/bin/sh")
+        .args([
+            "-c",
+            r#"i=0; while kill -0 "$1" 2>/dev/null && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done; exec /usr/bin/open "$2""#,
+            "relaunch",
+        ])
+        .arg(std::process::id().to_string())
+        .arg(&bundle)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .process_group(0)
+        .spawn()
+        .map_err(err)?;
+    app.exit(0);
+    Ok(())
 }
 
 // ---------- window colours ----------
+
+/// Whether the main window has been revealed. It starts shown but fully transparent, so the page runs
+/// (WebKit runs no script in a window never shown) while the saved size, zoom and theme settle unseen.
+struct Revealed(std::sync::atomic::AtomicBool);
+
+/// NSWindow alphaValue: 0 hides the window while it is on screen, 1 shows it.
+#[cfg(target_os = "macos")]
+fn set_alpha(w: &tauri::WebviewWindow, a: f64) {
+    use std::ffi::{c_char, c_void};
+    #[link(name = "objc")]
+    extern "C" {
+        fn sel_registerName(name: *const c_char) -> *const c_void;
+        fn objc_msgSend();
+    }
+    if let Ok(ns) = w.ns_window() {
+        if !ns.is_null() {
+            unsafe {
+                let set: extern "C" fn(*mut c_void, *const c_void, f64) = std::mem::transmute(objc_msgSend as *const ());
+                set(ns, sel_registerName(c"setAlphaValue:".as_ptr()), a);
+            }
+        }
+    }
+}
+#[cfg(not(target_os = "macos"))]
+fn set_alpha(_: &tauri::WebviewWindow, _: f64) {}
+
+/// Makes the main window visible once (the page's first paint, or the fallback timer).
+fn reveal_window(w: &tauri::WebviewWindow) {
+    if w.state::<Revealed>().0.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    set_alpha(w, 1.0);
+    let _ = w.set_focus();
+}
+
+/// The page has painted its interface in its own theme: show the window.
+#[tauri::command]
+fn window_ready(window: tauri::WebviewWindow) {
+    // a self-test window is already shown, under everything, and must never take focus
+    if selftest_out().is_none() {
+        reveal_window(&window);
+    }
+}
 
 /// What the window shows where the page has not painted yet (while resizing, before load):
 /// the page's own background. Must match the `--canvas` token in src/app.css.
@@ -636,6 +714,7 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_dialog::init())
         .manage(PendingUpdate(std::sync::Mutex::new(None)))
+        .manage(Revealed(std::sync::atomic::AtomicBool::new(false)))
         .menu(menu)
         .setup(|app| {
             let Some(w) = app.get_webview_window("main") else { return Ok(()) };
@@ -656,8 +735,16 @@ pub fn run() {
                 #[cfg(target_os = "macos")]
                 keep_page_running(&w);
             } else {
+                // shown transparent: restored size, zoom and the page's theme settle before anyone sees
+                // the window; the page reveals it after its first paint (window_ready), or 3 s pass
+                set_alpha(&w, 0.0);
                 w.show()?;
-                w.set_focus()?;
+                let late = w.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(3));
+                    let w2 = late.clone();
+                    let _ = late.run_on_main_thread(move || reveal_window(&w2));
+                });
             }
             Ok(())
         })
@@ -691,6 +778,7 @@ pub fn run() {
             update_check,
             update_install,
             set_window_theme,
+            window_ready,
             selftest_target,
             selftest_log,
             selftest_done
@@ -701,6 +789,16 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn bundle_of_finds_the_app() {
+        use std::path::Path;
+        assert_eq!(
+            super::bundle_of(Path::new("/Applications/Social Previews.app/Contents/MacOS/social-previews")),
+            Some("/Applications/Social Previews.app".into())
+        );
+        assert_eq!(super::bundle_of(Path::new("/repo/src-tauri/target/debug/social-previews")), None);
+    }
+
     #[test]
     fn export_types_are_recognised() {
         use super::uti_of;

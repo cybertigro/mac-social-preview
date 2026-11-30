@@ -1587,6 +1587,8 @@ function appIcon(){
 const saved=loadSettings();
 layout();renderNets();applyLeft();renderFonts();fontsReady=initFonts();setTimeout(()=>{H.last=snap();histUI()},0);
 applyTheme();applyHints();applySw();applyView();syncUI();
+// the window starts transparent; it is shown once the interface has painted in its theme, at its restored size
+if(window.__native)requestAnimationFrame(()=>requestAnimationFrame(()=>__native.invoke('window_ready').catch(()=>{})));
 // the frames are first drawn once, when the image and the fonts are ready (or after 2.5 s), not per step
 let bootImg;const imgReady=new Promise(r=>bootImg=r);
 const sheetReady=new Promise(r=>{const l=document.querySelector('link[data-fonts]');if(!l||l.sheet)return r();l.addEventListener('load',r);l.addEventListener('error',r)});

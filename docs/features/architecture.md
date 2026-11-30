@@ -43,6 +43,7 @@ Tauri 2 app. The window is a WKWebView showing the editor page from `src/`; the 
 - Folder picker: native dialog (`tauri-plugin-dialog`), not osascript / PowerShell / zenity.
 - Show folder / Open folder: Rust runs `open -R` / `open`, then `open -a Finder`.
 - Window size and place: `tauri-plugin-window-state` (visibility not restored), not the artifact's own polling code.
+- Launch: the window is shown fully transparent (NSWindow `alphaValue` 0, `set_alpha`), so the page runs while the restored size, zoom (maximized windows animate) and the page theme settle unseen; the page calls `window_ready` two frames after its first `applyTheme`/`syncUI`, and Rust sets alpha 1 and focuses (`reveal_window`, once). Fallback: revealed after 3 s. A self-test window is never made transparent and never focused.
 - ⌘Z / ⇧⌘Z: the app menu's Undo / Redo items emit a `menu` event; the page edits text in a text field, else undoes the canvas. Predefined Undo/Redo items are not used because they would swallow the keys.
 - Browser downloads (`claude.use('downloads')`) write to `~/Downloads` under a free name.
 - Wording that pointed at Claude or the browser is changed.

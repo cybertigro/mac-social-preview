@@ -13,7 +13,7 @@ updated: 2026-11-30
 Last test review: 2026-11-29 (initial).
 
 ## Run
-- Rust unit tests: `cd src-tauri && cargo test` — percent-decoding of paths, `~` expansion, key validation, keys only reach their provider's host, export files get their pasteboard type (PNG, JPEG, GIF, MP4), a PNG lands on a private named pasteboard and reads back (never the user's clipboard).
+- Rust unit tests: `cd src-tauri && cargo test` — percent-decoding of paths, `~` expansion, key validation, keys only reach their provider's host, the bundle path is found from the binary path, export files get their pasteboard type (PNG, JPEG, GIF, MP4), a PNG lands on a private named pasteboard and reads back (never the user's clipboard).
 - JS syntax: `node --check src/app.js src/native.js src/selftest.js`.
 - Self-test of the real window: `scripts/selftest.sh [report-dir]`.
 - The editor in a browser: `.claude/launch.json` config `editor` serves `src/` at http://localhost:8765 (no native side: no saving, copy falls back to a PNG, the browser pane blocks the clipboard). Reload with a query string to skip the cached CSS.
@@ -38,6 +38,8 @@ Needs real interaction; unverified until someone does it:
 - Window size and place come back after quit and relaunch.
 - Light and dark themes; toasts inverted.
 - Frame right-click → Copy to clipboard in each format (JPG, PNG, GIF, MP4) and scale: the toast names the frame, settings and size; paste into Preview / a chat gives the same image as Export; with several frames selected the item is off.
+- Launch maximized and in each theme (app theme ≠ system theme too): no small window that grows, no white or light flash; the window appears at its size in its theme.
+- Update through the Update button (needs a release newer than the one installed, which must itself have `relaunch`): the app comes back on the same Dock icon, in front.
 - Dragging a sidebar label changes nothing; dragging a value field or a padding letter does.
 
 ## Gaps

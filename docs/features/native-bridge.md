@@ -35,6 +35,7 @@ All in `src-tauri/src/lib.rs`.
 | `key_status` | — | `{openai:bool, google:bool}` from the items' attributes (`security find-generic-password` without `-w`), so no Keychain password prompt; the secret is read only by `ai_request` |
 | `key_set` | `provider`, `value` | saves to Keychain; empty removes; validates the key shape |
 | `ai_request` | `provider`, `url`, `json?`, `form?` | POST with the provider's key; see below |
+| `window_ready` | — | the page has painted: makes the transparent launch window visible and focuses it (once; nothing in a self-test) |
 | `set_window_theme` | `theme?`, `rgb?` | title bar theme (`light`/`dark`, null = system) and window background = the page's computed background; called by `applyTheme`, so resizing never shows white strips |
 | `app_info` | — | `{version, build, channel}` (`channel` = `dev` for Social Previews Dev, else `release`): version from `tauri.conf.json`, build = local build time `YYYYMMDD.HHMM` stamped by `build.rs` (re-stamped when `src/` or `src-tauri/src` change) |
 | `update_check` | — | `{version, notes}` of a newer release or null; keeps it for `update_install` ([updates.md](updates.md)) |
