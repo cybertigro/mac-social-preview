@@ -496,7 +496,8 @@ fn bundle_of(exe: &Path) -> Option<PathBuf> {
 
 /// Restarts the updated app as one instance. Tauri's `restart` runs `open -n` while this process
 /// still lives, so macOS shows the new instance as a second Dock icon. Instead a detached helper
-/// waits (up to 10 s) for this process to end, then opens the bundle the usual way; this process quits.
+/// waits (up to 10 s) for this process to end, then opens the bundle the usual way (`open -n` if it is still
+/// running then); this process quits.
 fn relaunch(app: &tauri::AppHandle) -> Result<(), String> {
     use std::os::unix::process::CommandExt;
     let Some(bundle) = std::env::current_exe().ok().and_then(|e| bundle_of(&e)) else {
@@ -505,7 +506,8 @@ fn relaunch(app: &tauri::AppHandle) -> Result<(), String> {
     Command::new("/bin/sh")
         .args([
             "-c",
-            r#"i=0; while kill -0 "$1" 2>/dev/null && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done; exec /usr/bin/open "$2""#,
+            // still running after 10 s: a plain open would only reach the dying instance, so -n starts a new one
+            r#"i=0; while kill -0 "$1" 2>/dev/null && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done; if kill -0 "$1" 2>/dev/null; then exec /usr/bin/open -n "$2"; else exec /usr/bin/open "$2"; fi"#,
             "relaunch",
         ])
         .arg(std::process::id().to_string())
@@ -547,13 +549,186 @@ fn set_alpha(w: &tauri::WebviewWindow, a: f64) {
 #[cfg(not(target_os = "macos"))]
 fn set_alpha(_: &tauri::WebviewWindow, _: f64) {}
 
-/// Makes the main window visible once (the page's first paint, or the fallback timer).
+/// Makes a window visible: the main window once (the page's first paint, or the fallback timer),
+/// the Settings window each time its page has loaded.
 fn reveal_window(w: &tauri::WebviewWindow) {
-    if w.state::<Revealed>().0.swap(true, std::sync::atomic::Ordering::SeqCst) {
+    if w.label() == "main" && w.state::<Revealed>().0.swap(true, std::sync::atomic::Ordering::SeqCst) {
         return;
     }
     set_alpha(w, 1.0);
-    let _ = w.set_focus();
+    let _ = w.set_ignore_cursor_events(false);
+    // Settings takes focus only while the app is still in front: the user may have switched away meanwhile
+    let active = w.app_handle().webview_windows().values().any(|x| x.is_focused().unwrap_or(false));
+    if w.label() == "main" || active {
+        let _ = w.set_focus();
+    }
+}
+
+// ---------- Settings window ----------
+
+/// Hides a window's minimize and zoom buttons (NSWindowMiniaturizeButton = 1, NSWindowZoomButton = 2),
+/// so its title bar shows only the close button.
+#[cfg(target_os = "macos")]
+fn only_close_button(w: &tauri::WebviewWindow) {
+    use std::ffi::{c_char, c_void};
+    #[link(name = "objc")]
+    extern "C" {
+        fn sel_registerName(name: *const c_char) -> *const c_void;
+        fn objc_msgSend();
+    }
+    let Ok(ns) = w.ns_window() else { return };
+    if ns.is_null() {
+        return;
+    }
+    unsafe {
+        let button: extern "C" fn(*mut c_void, *const c_void, usize) -> *mut c_void = std::mem::transmute(objc_msgSend as *const ());
+        let hide: extern "C" fn(*mut c_void, *const c_void, bool) = std::mem::transmute(objc_msgSend as *const ());
+        for kind in [1usize, 2] {
+            let b = button(ns, sel_registerName(c"standardWindowButton:".as_ptr()), kind);
+            if !b.is_null() {
+                hide(b, sel_registerName(c"setHidden:".as_ptr()), true);
+            }
+        }
+    }
+}
+#[cfg(not(target_os = "macos"))]
+fn only_close_button(_: &tauri::WebviewWindow) {}
+
+/// Settings stays over the editor without ever being covered by it: while the app is active its window
+/// level is floating (3), when another app comes forward it drops to normal (0), so it never floats over other
+/// apps. Reordering after the editor came forward instead made Settings blink. Checked a moment after any focus
+/// change of either window, once focus has settled.
+#[cfg(target_os = "macos")]
+fn sync_settings_level(app: &tauri::AppHandle) {
+    use std::ffi::{c_char, c_void};
+    #[link(name = "objc")]
+    extern "C" {
+        fn sel_registerName(name: *const c_char) -> *const c_void;
+        fn objc_msgSend();
+    }
+    let Some(set) = app.get_webview_window("settings") else { return };
+    let active = app.webview_windows().values().any(|w| w.is_focused().unwrap_or(false));
+    let Ok(sn) = set.ns_window() else { return };
+    if sn.is_null() {
+        return;
+    }
+    unsafe {
+        let level: extern "C" fn(*mut c_void, *const c_void, isize) = std::mem::transmute(objc_msgSend as *const ());
+        level(sn, sel_registerName(c"setLevel:".as_ptr()), if active { 3 } else { 0 });
+    }
+}
+#[cfg(not(target_os = "macos"))]
+fn sync_settings_level(_: &tauri::AppHandle) {}
+
+/// Runs `sync_settings_level` 50 ms after a focus change, on the main thread.
+fn settings_level_soon(app: &tauri::AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let a = app.clone();
+        let _ = app.run_on_main_thread(move || sync_settings_level(&a));
+    });
+}
+
+/// Opens the Settings window (the editor page with `?settings`), or brings it forward. It starts
+/// transparent; its page sizes it (`fit_window`) and reveals it (`window_ready`).
+#[tauri::command]
+fn open_settings(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("settings") {
+        w.show().map_err(err)?;
+        if selftest_out().is_some() {
+            return Ok(());
+        }
+        return w.set_focus().map_err(err);
+    }
+    // not a child window (macOS drags a child window in jerks); its window level holds it over the editor
+    let w = tauri::WebviewWindowBuilder::new(&app, "settings", tauri::WebviewUrl::App("index.html?settings".into()))
+        .title("Settings")
+        .inner_size(560.0, 560.0)
+        .resizable(false)
+        .minimizable(false)
+        .maximizable(false)
+        .disable_drag_drop_handler()
+        .visible(false)
+        .build()
+        .map_err(err)?;
+    only_close_button(&w);
+    if selftest_out().is_some() {
+        // a test run: under every window, never focused, click-through (as the editor window)
+        w.set_always_on_bottom(true).map_err(err)?;
+        w.set_focusable(false).map_err(err)?;
+        w.set_ignore_cursor_events(true).map_err(err)?;
+        w.show().map_err(err)?;
+        #[cfg(target_os = "macos")]
+        keep_page_running(&w);
+        return Ok(());
+    }
+    let handle = app.clone();
+    w.on_window_event(move |e| {
+        if let tauri::WindowEvent::Focused(_) = e {
+            settings_level_soon(&handle);
+        }
+    });
+    set_alpha(&w, 0.0);
+    w.set_ignore_cursor_events(true).map_err(err)?;
+    w.show().map_err(err)?;
+    settings_level_soon(&app);
+    let late = w.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        let w2 = late.clone();
+        let _ = late.run_on_main_thread(move || {
+            if w2.is_visible().unwrap_or(false) {
+                set_alpha(&w2, 1.0);
+                let _ = w2.set_ignore_cursor_events(false);
+            }
+        });
+    });
+    Ok(())
+}
+
+/// The Settings page's size in points: the window takes it and, the first time, centres on the editor window.
+#[tauri::command]
+fn fit_window(window: tauri::WebviewWindow, width: f64, height: f64, center: bool) -> Result<(), String> {
+    if window.label() != "settings" {
+        return Err("EINVAL: only the Settings window".into());
+    }
+    window.set_size(tauri::LogicalSize::new(width, height)).map_err(err)?;
+    let me = window.outer_size().map_err(err)?;
+    let (mut x, mut y) = {
+        let p = window.outer_position().map_err(err)?;
+        (p.x, p.y)
+    };
+    let main = window.app_handle().get_webview_window("main");
+    if center {
+        if let Some(m) = &main {
+            let (mp, ms) = (m.outer_position().map_err(err)?, m.outer_size().map_err(err)?);
+            x = mp.x + (ms.width as i32 - me.width as i32) / 2;
+            y = mp.y + ((ms.height as i32 - me.height as i32) / 3).max(0);
+        }
+    }
+    // the whole window stays on the editor's screen, also when a refit makes it taller
+    let monitor = main.as_ref().and_then(|m| m.current_monitor().ok().flatten()).or(window.current_monitor().ok().flatten());
+    if let Some(mon) = monitor {
+        let wa = mon.work_area();
+        (x, y) = clamp_into(x, y, me.width as i32, me.height as i32, wa.position.x, wa.position.y, wa.size.width as i32, wa.size.height as i32);
+    }
+    window.set_position(tauri::PhysicalPosition::new(x, y)).map_err(err)
+}
+
+/// Moves a box (x, y, w, h) inside an area (ax, ay, aw, ah); a box larger than the area keeps its top left on it.
+#[allow(clippy::too_many_arguments)]
+fn clamp_into(x: i32, y: i32, w: i32, h: i32, ax: i32, ay: i32, aw: i32, ah: i32) -> (i32, i32) {
+    (x.min(ax + aw - w).max(ax), y.min(ay + ah - h).max(ay))
+}
+
+/// Closes the calling window (Esc in Settings).
+#[tauri::command]
+fn close_window(window: tauri::WebviewWindow) -> Result<(), String> {
+    if window.label() == "main" {
+        return Err("EINVAL: the editor window closes from its own button".into());
+    }
+    window.close().map_err(err)
 }
 
 /// The page has painted its interface in its own theme: show the window.
@@ -660,6 +835,8 @@ fn menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         &[
             &PredefinedMenuItem::about(app, Some(&format!("About {name}")), None)?,
             &PredefinedMenuItem::separator(app)?,
+            &MenuItem::with_id(app, "settings", "Settings…", true, Some("CmdOrCtrl+,"))?,
+            &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::services(app, None)?,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::hide(app, None)?,
@@ -708,6 +885,8 @@ pub fn run() {
         builder = builder.plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
+                // the Settings window is sized by its page and centred on the editor each time
+                .with_denylist(&["settings"])
                 .build(),
         );
     }
@@ -735,9 +914,24 @@ pub fn run() {
                 #[cfg(target_os = "macos")]
                 keep_page_running(&w);
             } else {
+                let handle = app.handle().clone();
+                w.on_window_event(move |e| {
+                    match e {
+                        tauri::WindowEvent::Focused(_) => settings_level_soon(&handle),
+                        // Settings has no editor to send its changes to once the editor window is gone
+                        tauri::WindowEvent::Destroyed => {
+                            if let Some(s) = handle.get_webview_window("settings") {
+                                let _ = s.close();
+                            }
+                        }
+                        _ => {}
+                    }
+                });
                 // shown transparent: restored size, zoom and the page's theme settle before anyone sees
-                // the window; the page reveals it after its first paint (window_ready), or 3 s pass
+                // the window; the page reveals it after its first paint (window_ready), or 3 s pass;
+                // meanwhile clicks go through it to whatever is behind
                 set_alpha(&w, 0.0);
+                w.set_ignore_cursor_events(true)?;
                 w.show()?;
                 let late = w.clone();
                 std::thread::spawn(move || {
@@ -755,9 +949,16 @@ pub fn run() {
         })
         .on_menu_event(|app, e| {
             let id = e.id().as_ref();
+            // Undo / Redo go to the window in front (a Settings text field edits its own text);
+            // Settings… goes to the editor, which saves its state and opens the window
             if id == "undo" || id == "redo" {
+                let front = app.webview_windows().into_values().find(|w| w.is_focused().unwrap_or(false));
+                if let Some(w) = front.or_else(|| app.get_webview_window("main")) {
+                    let _ = w.emit_to(w.label(), "menu", id);
+                }
+            } else if id == "settings" {
                 if let Some(w) = app.get_webview_window("main") {
-                    let _ = w.emit("menu", id);
+                    let _ = w.emit_to("main", "menu", id);
                 }
             }
         })
@@ -779,6 +980,9 @@ pub fn run() {
             update_install,
             set_window_theme,
             window_ready,
+            open_settings,
+            fit_window,
+            close_window,
             selftest_target,
             selftest_log,
             selftest_done
@@ -789,6 +993,14 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn settings_window_stays_on_screen() {
+        use super::clamp_into;
+        assert_eq!(clamp_into(100, 1200, 560, 870, 0, 50, 2560, 1390), (100, 570));
+        assert_eq!(clamp_into(-40, 10, 560, 870, 0, 50, 2560, 1390), (0, 50));
+        assert_eq!(clamp_into(200, 300, 560, 2000, 0, 50, 2560, 1390), (200, 50));
+    }
+
     #[test]
     fn bundle_of_finds_the_app() {
         use std::path::Path;

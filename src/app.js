@@ -20,6 +20,12 @@ const PADS=[['padT','Top','T'],['padR','Right','R'],['padB','Bottom','B'],['padL
 const XDEF={fmt:'jpg',q:0.92,folder:'',folderPicked:false,theme:'auto',scale:'1',sw:320,lw:220,aw:324,aiModel:'',aiShape:'square',left:false,gfonts:[],dfont:'Inter',dweight:'800',dsubFont:'Inter',dsubWeight:'600',dlh:1.1,dls:0,dsubLh:1.3,dsubLs:0,autoUpdate:true,hideHints:false,closedSecs:[],dsize:1,dsubSize:1,order:[...new Set(F.map(f=>f.net))]};
 const $=s=>document.querySelector(s);
 const side=$('#side'),vp=$('#vp'),world=$('#world');
+// the Settings window loads this page with ?settings: it shows only the Settings panel, never saves the editor's
+// state, and sends every settings change to the editor window, which applies and saves it (decision 0007)
+const SETWIN=!!window.__native&&new URLSearchParams(location.search).has('settings');
+if(SETWIN)document.documentElement.classList.add('setwin');
+const SETK=['theme','hideHints','autoUpdate','gfonts','dfont','dweight','dsubFont','dsubWeight','dsize','dsubSize','dlh','dls','dsubLh','dsubLs'];
+const toMain=extra=>{if(SETWIN)__TAURI__.event.emitTo('main','settings',{x:Object.fromEntries(SETK.map(k=>[k,X[k]])),...extra}).catch(()=>{})};
 let G={...DEF,own:[]},X={...XDEF},img=null,imgURL='',imgSig='',anim=null,sel=null,sels=[],downloads=null,desk=null;
 const V={z:1,px:0,py:0,touched:false};
 const cards=F.map(f=>({...f,z:1,x:0,y:0,ov:{},exp:{}}));
@@ -297,7 +303,7 @@ function set(s,k,v){
   if(s==='g'){G[k]=v;if(DMAP[k]&&!ownG(k))G.own=[...G.own,k];if(k==='font'||k==='subFont'||k==='weight'||k==='subWeight')loadFont();drawAll()}
   else if(s==='o'){if(!sels.length)return;sels.forEach(x=>{x.ov[k]=v;draw(x)})}
   else if(s==='e'){if(!sels.length)return;sels.forEach(x=>{x.exp[k]=v})}
-  else{X[k]=v;if(k==='theme')applyTheme();if(k==='hideHints')applyHints();if(DKS.has(k)){if(followDefaults())loadFont();else drawAll()}}
+  else{X[k]=v;if(k==='theme')applyTheme();if(k==='hideHints')applyHints();if(DKS.has(k)){if(followDefaults())loadFont();else drawAll()}if(SETK.includes(k))toMain()}
   syncSoon();saveSoon();
 }
 // many inputs per frame (a slider drag) sync the controls once
@@ -562,7 +568,7 @@ function setZoom(c,z){const nz=Math.max(1,Math.min(3,z)),r=nz/c.z;c.x*=r;c.y*=r;
 
 // persistence
 const KEY='social-previews-v2';
-function saveSettings(){try{localStorage.setItem(KEY,JSON.stringify({G,X,cards:cards.map(c=>({id:c.id,z:c.z,x:c.x,y:c.y,ov:c.ov,exp:c.exp,hidden:!!c.hidden})),sels:sels.map(c=>c.id)}))}catch(_){}}
+function saveSettings(){if(SETWIN)return;try{localStorage.setItem(KEY,JSON.stringify({G,X,cards:cards.map(c=>({id:c.id,z:c.z,x:c.x,y:c.y,ov:c.ov,exp:c.exp,hidden:!!c.hidden})),sels:sels.map(c=>c.id)}))}catch(_){}}
 let st;function saveSoon(){clearTimeout(st);st=setTimeout(saveSettings,300);histSoon()}
 // history: last 40 steps of design state (styles, overrides, image position, order, visibility)
 const H={undo:[],redo:[],last:null,t:0,busy:false};
@@ -588,7 +594,7 @@ function undo(){if(exporting)return;histCommit();if(!H.undo.length)return;H.redo
 function redo(){if(exporting)return;histCommit();if(!H.redo.length)return;H.undo.push(H.last);restore(H.redo.pop());toast('Redo')}
 $('#undoBtn').onclick=undo;$('#redoBtn').onclick=redo;
 // ⌘Z / ⇧⌘Z arrive from the app menu: in a text field they edit the text, elsewhere the canvas history
-if(window.__native)__native.listen('menu',e=>{const id=e.payload;if(editingText())document.execCommand(id);else if(id==='undo')undo();else redo()});
+if(window.__native)__native.listen('menu',e=>{const id=e.payload;if(id==='settings'){if(!SETWIN)openSet();return}if(editingText())document.execCommand(id);else if(SETWIN)return;else if(id==='undo')undo();else redo()});
 // one rule for both paths: ⌘Z edits text in a text, password or search field and a textarea
 function editingText(){const a=document.activeElement;return !!a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&['text','password','search'].includes(a.type)))}
 document.addEventListener('keydown',e=>{
@@ -698,6 +704,7 @@ async function useBlob(blob,opts){
   return true;
 }
 async function setFile(file){
+  if(SETWIN)return; // the background belongs to the editor window
   if(exporting){toast('Wait for the export to finish');return false}
   if(!file||!file.type.startsWith('image/')){toast('Not an image');return false}
   histCommit();
@@ -729,12 +736,17 @@ const pngOfFrame=c=>new Promise((r,j)=>{const k=+exOf(c,'scale')||1,cv=document.
 const nativeCopy=()=>!!(window.__native&&__native.copyFile);
 async function copyFrame(c){
   if(exporting)return toast('Wait for the export to finish');
+  if(UPD.installing)return toast('An update is installing');
+  // the same lock as an export: a GIF or video copy steps through the animation, so nothing may change the
+  // frames or start an export meanwhile
+  exporting=true;exportLock(true);
   try{
     if(nativeCopy()){toast('Copying…');await __native.copyFile(await blobOf(c));toast(`Copied ${c.name} · ${exLabel(c)} · ${clipSize(c)}`);return}
     // the blob goes in as a promise, so the copy keeps the click that started it
     if(!(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write))return toast('Copy is not available here. Use Export frame');
     await navigator.clipboard.write([new ClipboardItem({'image/png':pngOfFrame(c)})]);toast(`Copied ${c.name} · PNG · ${clipSize(c)}`);
   }catch(_){toast('Could not copy. Use Export frame')}
+  finally{exporting=false;exportLock(false)}
 }
 const nameOf=c=>`${slug()}-${c.id}${+exOf(c,'scale')>1?'@'+exOf(c,'scale')+'x':''}.${exOf(c,'fmt')}`;
 async function save(filename,data,fallbackCard){
@@ -748,9 +760,10 @@ const absPath=async p=>{if(!p.startsWith('~'))return p;try{return (await desk.os
 let dtT=null,dtFiles=null,dtDir='';
 function doneHide(){clearTimeout(dtT);$('#dtoast').classList.remove('on')}
 function doneArm(){clearTimeout(dtT);const d=$('#dtoast');if(!d.matches(':hover')&&!d.contains(document.activeElement))dtT=setTimeout(doneHide,3000)}
-function dtShow(mode,text,title){
+// num: a running counter after the text, in a fixed-width box so the toast does not change width as it counts
+function dtShow(mode,text,title,num){
   $('#toast').classList.remove('on');const d=$('#dtoast'),t=$('#dtoastT');
-  t.textContent=text;t.title=title||'';d.classList.toggle('busy',mode==='busy');d.classList.toggle('folder',mode==='folder');d.classList.add('on');
+  t.textContent=text;if(num!==undefined){const n=document.createElement('span');n.className='dtnum';n.textContent=num;t.append(' ',n)}t.title=title||'';d.classList.toggle('busy',mode==='busy');d.classList.toggle('folder',mode==='folder');d.classList.add('on');
   if(mode==='busy')clearTimeout(dtT);else doneArm();
 }
 let xpre='';
@@ -797,7 +810,24 @@ async function dlCard(c){
 // one export at a time: GIF and MP4 encoders share the animation frame state
 let exporting=false;
 // for src/selftest.js only: the editor's state is block-scoped, these two reach it
-window.__spTest=Object.freeze({setFile:f=>setFile(f),exporting:v=>{exporting=v}});
+window.__spTest=Object.freeze({setFile:f=>setFile(f),exporting:v=>{exporting=v},settings:()=>SP_SET,levels:()=>levelsCheck()});
+// self-test of the text style levels (Defaults > Global > Overrides); puts G, X and the frames' overrides back as they were
+function levelsCheck(){
+  const g0=JSON.stringify(G),x0=JSON.stringify(X),o0=JSON.stringify(cards.map(c=>c.ov)),fail=[],c=cards[0];
+  try{
+    resetGlobal(['lh','size']);c.ov.size=1.3;delete cards[1].ov.size;
+    set('x','dlh',1.7);if(G.lh!==1.7)fail.push('a default does not reach a global value that follows it');
+    set('g','lh',1.2);if(!ownG('lh'))fail.push('a changed global value is not marked');
+    set('x','dlh',1.5);if(G.lh!==1.2)fail.push('a changed global value follows the default');
+    set('x','dsize',0.6);if(eff(c,'size')!==1.3)fail.push('a frame override gives way to the default');
+    if(eff(cards[1],'size')!==0.6)fail.push('a frame without an override does not follow');
+    resetGlobal(['lh']);if(G.lh!==1.5||ownG('lh'))fail.push('reset does not bring the default back');
+  }finally{
+    Object.keys(G).forEach(k=>delete G[k]);Object.assign(G,JSON.parse(g0));Object.assign(X,JSON.parse(x0));
+    JSON.parse(o0).forEach((ov,i)=>{cards[i].ov=ov});loadFont();drawAll();syncUI();saveSettings();
+  }
+  return fail.length?'FAIL: '+fail.join('; '):'defaults reach following keys, changed keys and overrides stay, reset follows again';
+}
 // while an export runs nothing that changes the frames can be touched: the sidebar, networks, canvas, undo
 // and Settings are inert, so every file of one export has the same image, texts and style
 const LOCK=['#side','#left','#vp','#undoBtn','#redoBtn','#setBtn'];
@@ -1050,7 +1080,7 @@ async function addGoogle(){
   let found=false;if(ok){try{found=(await document.fonts.load(`400 20px "${proper}"`,'AaАа')).length>0}catch(_){}}
   $('#gfAdd').disabled=false;
   if(!found){document.querySelectorAll('link[data-gf]').forEach(l=>{if(l.dataset.gf===proper)l.remove()});return toast(`"${proper}" was not found on Google Fonts`)}
-  X.gfonts.push(proper);$('#gfName').value='';renderFonts();saveSoon();toast(`${proper} added`);
+  X.gfonts.push(proper);$('#gfName').value='';renderFonts();saveSoon();toMain();toast(`${proper} added`);
 }
 $('#gfAdd').onclick=addGoogle;
 $('#gfName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addGoogle()}});
@@ -1065,17 +1095,30 @@ $('#fuFile').onchange=async()=>{
   try{
     const buf=await f.arrayBuffer();const ff=await registerUp(name,buf.slice(0));
     upFonts.push({name,buf,ff});await saveUpFonts();
-    renderFonts();toast(`${name} added`);
+    renderFonts();toMain({fonts:true});toast(`${name} added`);
   }catch(_){toast('Could not read this font. Use a valid TTF, OTF, WOFF or WOFF2 file')}
 };
 $('#fontList').addEventListener('click',async e=>{
   const b=e.target.closest('[data-rmfont]');if(!b)return;const name=b.dataset.rmfont;
   if(X.gfonts.includes(name)){X.gfonts=X.gfonts.filter(n=>n!==name);document.querySelectorAll('link[data-gf]').forEach(l=>{if(l.dataset.gf===name)l.remove()})}
   else{const u=upFonts.find(x=>x.name===name);if(u&&u.ff)document.fonts.delete(u.ff);upFonts=upFonts.filter(x=>x.name!==name);await saveUpFonts()}
-  let changed=false;['font','subFont'].forEach(k=>{if(G[k]===name){G[k]='Inter';changed=true}});['dfont','dsubFont'].forEach(k=>{if(X[k]===name)X[k]='Inter'});renderFonts();if(changed){loadFont();syncUI()}saveSoon();toast(`${name} removed`);
+  let changed=false;['font','subFont'].forEach(k=>{if(G[k]===name){G[k]='Inter';changed=true}});['dfont','dsubFont'].forEach(k=>{if(X[k]===name)X[k]='Inter'});renderFonts();if(changed){loadFont();syncUI()}saveSoon();toMain({fonts:true});toast(`${name} removed`);
 });
 // stored fonts that failed to load stay stored (upBroken), so saving the list never drops them
 let upBroken=[],fontsReady=Promise.resolve();const saveUpFonts=()=>idb('readwrite',s=>s.put([...upFonts.map(({name,buf})=>({name,buf})),...upBroken],'fonts')).catch(()=>{});
+// a font that is gone falls back to Inter, in the defaults and in the global style
+function fontFallback(){['dfont','dsubFont','font','subFont'].forEach(k=>{const o=k[0]==='d'?X:G;if(!allFonts().includes(o[k]))o[k]='Inter'});followDefaults();loadFont();syncUI()}
+// the Settings window uploaded or removed a font file: take the stored list again
+async function reloadUpFonts(){
+  const saved=await idb('readonly',s=>s.get('fonts')).catch(()=>null),list=Array.isArray(saved)?saved:[];
+  // a face stays only when its file is the same: one removed and uploaded again under its name is replaced
+  const same=(a,b)=>{if(!a||!b||a.byteLength!==b.byteLength)return false;const x=new Uint8Array(a),y=new Uint8Array(b);for(let i=0;i<x.length;i++)if(x[i]!==y[i])return false;return true};
+  const keep=u=>list.some(f=>f.name===u.name&&same(f.buf,u.buf));
+  upFonts.filter(u=>!keep(u)).forEach(u=>{if(u.ff)document.fonts.delete(u.ff)});
+  upFonts=upFonts.filter(keep);upBroken=[];
+  for(const f of list){if(upFonts.some(u=>u.name===f.name))continue;try{const ff=await registerUp(f.name,f.buf.slice(0));upFonts.push({name:f.name,buf:f.buf,ff})}catch(_){upBroken.push({name:f.name,buf:f.buf})}}
+  fontFallback();renderFonts();saveSoon();
+}
 async function initFonts(){
   X.gfonts.forEach(n=>linkGoogle(n));
   const saved=await idb('readonly',s=>s.get('fonts')).catch(()=>null);
@@ -1144,7 +1187,7 @@ $('#keyOpenai').value=KEYS.openai;$('#keyGoogle').value=KEYS.google;
   const p=id==='keyOpenai'?'openai':'google',v=e.target.value.trim();
   if(v===KEY_MASK)return;
   if(v&&!okKey(v)){toast('That does not look like an API key');e.target.value=KEYS[p];return}
-  try{await __native.invoke('key_set',{provider:p,value:v});KEYS[p]=v?KEY_MASK:'';toast(v?'Key saved to the macOS Keychain':'Key removed')}
+  try{await __native.invoke('key_set',{provider:p,value:v});KEYS[p]=v?KEY_MASK:'';toMain({keys:true});toast(v?'Key saved to the macOS Keychain':'Key removed')}
   catch(err){toast('Could not save the key: '+String(err).slice(0,80))}
   e.target.value=KEYS[p];aiUI();
 }));
@@ -1319,7 +1362,7 @@ $('#settings .settabs').addEventListener('keydown',e=>{
 setTab('general');
 // updates (src-tauri: update_check / update_install): checked after launch when Settings → General allows it;
 // a found version shows the green header button and "Update to x" in General; installing restarts the app
-const UPD={info:null,busy:false,installing:false};
+const UPD={info:null,busy:false,installing:false,checking:false};
 function updUI(msg){
   const v=UPD.info&&UPD.info.version;
   $('#updBtn').hidden=!v||UPD.busy;$('#updBtn').textContent=v?`Update to ${v}`:'';
@@ -1327,19 +1370,45 @@ function updUI(msg){
   $('#updGo').hidden=!v;$('#updGo').textContent=v?`Update to ${v}`:'';$('#updGo').disabled=UPD.busy;
   $('#updCheck').hidden=!!v||$('#devNote').hidden===false;$('#updCheck').disabled=UPD.busy;
   if(msg!==undefined){$('#updNote').textContent=msg;$('#updNote').title=msg}
+  if(window.__native&&!SETWIN)__TAURI__.event.emitTo('settings','editor',{upd:UPD.info,busy:UPD.busy}).catch(()=>{});
+}
+// the editor side of the Settings window: apply what it changed, then save
+if(window.__native&&!SETWIN)__native.listen('settings',e=>fromSettings(e.payload||{}));
+if(SETWIN)__native.listen('editor',e=>{const p=e.payload||{};UPD.info=p.upd||null;UPD.busy=UPD.checking||!!p.busy;updUI(UPD.info?`Version ${UPD.info.version} is available`:undefined)});
+// self-test: what the Settings window reported, and each Hide hints value it sent
+const SP_SET={probe:null,hints:[],on:false};
+if(window.__native&&!SETWIN)__native.invoke('selftest_target').then(t=>{SP_SET.on=!!t}).catch(()=>{});
+async function fromSettings(p){
+  if(p.probe&&SP_SET.on)SP_SET.probe=p.probe;
+  if(p.hello)return updUI();
+  if(SP_SET.on&&p.x&&p.x.hideHints!==X.hideHints)SP_SET.hints.push(p.x.hideHints);
+  if(p.x)for(const k of SETK){
+    const v=p.x[k];if(v===undefined||JSON.stringify(v)===JSON.stringify(X[k]))continue;
+    if(k==='gfonts'&&Array.isArray(v)){
+      v.filter(n=>!X.gfonts.includes(n)).forEach(n=>linkGoogle(n));
+      document.querySelectorAll('link[data-gf]').forEach(l=>{if(!v.includes(l.dataset.gf))l.remove()});
+      X.gfonts=v.filter(n=>typeof n==='string');fontFallback();renderFonts();saveSoon();
+    }else set('x',k,v);
+  }
+  if(p.fonts)await reloadUpFonts();
+  if(p.keys)await keysInit();
+  if(p.upd!==undefined){UPD.info=p.upd;updUI()}
+  if(p.install)updInstall();
 }
 async function updCheck(quiet){
-  if(!window.__native||UPD.busy)return;UPD.busy=true;updUI(quiet?undefined:'Checking…');
-  try{UPD.info=await __native.invoke('update_check');UPD.busy=false;updUI(UPD.info?`Version ${UPD.info.version} is available`:(quiet?'':'You have the latest version'))}
-  catch(e){UPD.busy=false;UPD.info=null;updUI(quiet?'':'Could not check: '+String(e).slice(0,80))}
+  if(!window.__native||UPD.busy)return;UPD.busy=true;UPD.checking=true;updUI(quiet?undefined:'Checking…');
+  // checking: this window's own check, which the editor's busy flag (it reports false) must not end
+  try{UPD.info=await __native.invoke('update_check');UPD.busy=false;UPD.checking=false;toMain({upd:UPD.info});updUI(UPD.info?`Version ${UPD.info.version} is available`:(quiet?'':'You have the latest version'))}
+  catch(e){UPD.busy=false;UPD.checking=false;UPD.info=null;updUI(quiet?'':'Could not check: '+String(e).slice(0,80))}
 }
 async function updInstall(){
+  if(SETWIN){toMain({install:true});return} // the editor installs: it knows about exports and AI requests
   if(!UPD.info||UPD.busy)return;
   if(exporting||AI.busy)return toast('Wait for the export or AI request to finish, then update');const v=UPD.info.version;UPD.busy=true;UPD.installing=true;updUI(`Updating to ${v}…`);dtShow('busy',`Updating to ${v}…`);
   try{await __native.invoke('update_install')}
   catch(e){UPD.busy=false;UPD.installing=false;doneHide();updUI('Update failed: '+String(e).slice(0,80));toast('Update failed')}
 }
-if(window.__native)__native.listen('update-progress',e=>{const [got,total]=e.payload;if(UPD.info&&total)dtShow('busy',`Updating to ${UPD.info.version}… ${Math.round(got/total*100)}%`)});
+if(window.__native)__native.listen('update-progress',e=>{const [got,total]=e.payload;if(UPD.info&&total)dtShow('busy',`Updating to ${UPD.info.version}…`,'',`${Math.round(got/total*100)}%`)});
 // sidebar sections fold: the header title is a button (no icon; it fades on hover) that hides the rest of its section; which ones are
 // folded is kept in X.closedSecs by title, so both Export settings sections (global, frame) fold together
 const foldSecs=[...document.querySelectorAll('#side .sec>.ph:first-child')].map(ph=>{
@@ -1356,10 +1425,12 @@ $('#updCheck').onclick=()=>updCheck(false);$('#updGo').onclick=updInstall;$('#up
 // the dev build (Social Previews Dev) never updates: no update controls, no check
 if(window.__native)__native.invoke('app_info').then(i=>{
   $('#appVersion').textContent=i.version;$('#appBuild').textContent=i.channel==='dev'?i.build+' · dev':i.build;
-  if(i.channel==='dev'){$('#updRows').hidden=true;$('#updCheck').hidden=true;$('#devNote').hidden=false}else if(X.autoUpdate)setTimeout(()=>updCheck(true),3000);
+  if(i.channel==='dev'){$('#updRows').hidden=true;$('#updCheck').hidden=true;$('#devNote').hidden=false}else if(X.autoUpdate&&!SETWIN)setTimeout(()=>updCheck(true),3000);
 }).catch(()=>{});
-const openSet=()=>{$('#settings').hidden=false;syncUI();setTab(setTabNow);$('#settings [data-st][aria-selected=true]').focus()};
-const closeSet=()=>{$('#settings').hidden=true;$('#setBtn').focus()};
+// in the app Settings is its own window; the in-page dialog serves a plain browser
+const openSet=()=>{if(window.__native&&!SETWIN){saveSettings();__native.invoke('open_settings').catch(()=>toast('Could not open Settings'));return}
+  $('#settings').hidden=false;syncUI();setTab(setTabNow);$('#settings [data-st][aria-selected=true]').focus()};
+const closeSet=()=>{if(SETWIN){__native.invoke('close_window').catch(()=>{});return}$('#settings').hidden=true;$('#setBtn').focus()};
 $('#setBtn').onclick=openSet;$('#setX').onclick=closeSet;
 let setDown=null;$('#settings').addEventListener('pointerdown',e=>{setDown=e.target});
 $('#settings').addEventListener('click',e=>{if(e.target.id==='settings'&&setDown===e.target)closeSet()});
@@ -1588,13 +1659,32 @@ const saved=loadSettings();
 layout();renderNets();applyLeft();renderFonts();fontsReady=initFonts();setTimeout(()=>{H.last=snap();histUI()},0);
 applyTheme();applyHints();applySw();applyView();syncUI();
 // the window starts transparent; it is shown once the interface has painted in its theme, at its restored size
-if(window.__native)requestAnimationFrame(()=>requestAnimationFrame(()=>__native.invoke('window_ready').catch(()=>{})));
+const winReady=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>__native.invoke('window_ready').catch(()=>{})));
+if(window.__native&&!SETWIN)winReady();
+// the Settings window: the panel fills it; the window takes the panel's height (the tallest tab) once the
+// font list is in, centres on the editor the first time, then follows the panel when the list grows
+if(SETWIN){
+  $('#settings').hidden=false;setTab('general');syncUI();toMain({hello:true});
+  let fitted=false,fitT=0;const dlg=$('#settings .bugdlg');
+  // the size asked for can come back short by the title bar; one more call adds what is missing
+  let asked=0;const frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  const fit=async()=>{asked=Math.min(Math.ceil(dlg.scrollHeight),screen.availHeight-80);
+    try{await __native.invoke('fit_window',{width:560,height:asked,center:!fitted});await frame();
+      if(Math.abs(innerHeight-asked)>1)await __native.invoke('fit_window',{width:560,height:asked+(asked-innerHeight),center:!fitted})}catch(_){}
+    fitted=true};
+  Promise.race([fontsReady,new Promise(r=>setTimeout(r,1000))]).then(fit).then(()=>{winReady()}) // no focus until Tab: the first Tab lands on the open tab
+    // self-test: report the size, flip Hide hints there and back through the editor, close
+    .then(()=>__native.invoke('selftest_target')).then(async t=>{if(!t)return;const w=ms=>new Promise(r=>setTimeout(r,ms));await w(300);
+      toMain({probe:{inner:innerHeight,dlg:Math.ceil(dlg.scrollHeight),max:screen.availHeight-80,asked}});
+      set('x','hideHints',!X.hideHints);await w(400);set('x','hideHints',!X.hideHints);await w(400);closeSet()}).catch(()=>{});
+  new ResizeObserver(()=>{if(!fitted)return;clearTimeout(fitT);fitT=setTimeout(fit,50)}).observe($('#settings .setpanes'));
+}
 // the frames are first drawn once, when the image and the fonts are ready (or after 2.5 s), not per step
 let bootImg;const imgReady=new Promise(r=>bootImg=r);
 const sheetReady=new Promise(r=>{const l=document.querySelector('link[data-fonts]');if(!l||l.sheet)return r();l.addEventListener('load',r);l.addEventListener('error',r)});
 const bootFonts=sheetReady.then(()=>fontsReady).then(()=>Promise.all([document.fonts.load(`${G.weight} 40px "${G.font}"`,'AaАа'),document.fonts.load(`${G.subWeight} 40px "${G.subFont}"`,'AaАа')])).catch(()=>{});
 Promise.race([Promise.all([imgReady,bootFonts]),new Promise(r=>setTimeout(r,2500))]).then(()=>{booting=false;cards.forEach(c=>dirty.add(c));flushSoon()});
-loadImage().then(blob=>{
+if(SETWIN)bootImg();else loadImage().then(blob=>{
   if(!blob){sample(()=>{if(saved)cards.forEach(c=>{const s=saved.byId(c);if(s){c.z=+s.z||1;c.x=+s.x||0;c.y=+s.y||0}});bootImg()});return}
   useBlob(blob,{restore:()=>{if(saved)cards.forEach(c=>{const s=saved.byId(c);if(s){c.z=+s.z||1;c.x=+s.x||0;c.y=+s.y||0}})}}).then(ok=>{
     if(!ok)return sample(bootImg);

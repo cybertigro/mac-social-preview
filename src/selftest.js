@@ -3,6 +3,8 @@
 // there and quits. A normal launch asks once (selftest_target → null) and does nothing else.
 (async () => {
   const { invoke } = window.__TAURI__.core;
+  // the Settings window loads the same page; the test runs in the editor window only
+  if (new URLSearchParams(location.search).has('settings')) return;
   let out = null;
   try { out = await invoke('selftest_target'); } catch (_) { return; }
   if (!out) return;
@@ -95,6 +97,26 @@
   await step('hud_width', () => { const h = document.querySelector('#hud'), vp = document.querySelector('#vp'); if (!h || h.hidden || !h.offsetParent) return 'skipped: hints hidden'; const max = parseFloat(getComputedStyle(h).maxWidth) || 0, room = vp.clientWidth - 24, w = h.getBoundingClientRect().width, r = h.getBoundingClientRect(), v = vp.getBoundingClientRect(), mid = Math.abs((r.left + r.right) / 2 - (v.left + v.right) / 2); return w > vp.clientWidth / 2 + 1 || h.scrollHeight <= h.clientHeight + 1 ? (mid <= 1 ? 'width ' + Math.round(w) + ' of ' + room : 'FAIL: off centre by ' + mid) : 'FAIL: capped at ' + Math.round(w) + 'px of ' + room; });
   // the background cannot be replaced while an export runs
   await step('image_locked_during_export', async () => { const t = window.__spTest; t.exporting(true); try { const ok = await t.setFile(new File([new Uint8Array(4)], 'x.png', { type: 'image/png' })); return ok === false ? 'refused' : 'FAIL: accepted'; } finally { t.exporting(false); } });
+  // text style levels: Defaults > Global > Overrides
+  await step('text_style_levels', () => window.__spTest.levels());
+  // Settings opens as its own window, sized to its panel; a change made there reaches the editor and is applied
+  await step('settings_window', async () => {
+    const t = window.__spTest, before = t.settings().hints.length;
+    await invoke('open_settings');
+    for (let i = 0; i < 100; i++) {
+      const s = t.settings();
+      if (s.probe && s.hints.length >= before + 2) {
+        const p = s.probe, h = s.hints.slice(-2);
+        if (p.dlg < 200) return 'FAIL: panel ' + p.dlg + 'px high';
+        if (Math.abs(p.inner - Math.min(p.dlg, p.max)) > 2) return `FAIL: window ${p.inner}px for a ${p.dlg}px panel (asked ${p.asked}, screen limit ${p.max})`;
+        if (h[0] === h[1]) return 'FAIL: change not applied ' + JSON.stringify(h);
+        return `window ${p.inner}px, panel ${p.dlg}px, change applied and undone`;
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const s = t.settings();
+    return 'FAIL: ' + (s.probe ? 'no change reached the editor' : 'the Settings window did not report');
+  });
   await step('editor_rendered', () => document.querySelectorAll('.frame canvas').length);
   await step('ai_request_refuses_other_hosts', async () => { try { await invoke('ai_request', { provider: 'openai', url: 'https://example.com/x', json: {}, form: null }); return 'FAIL: accepted'; } catch (e) { return String(e); } });
   r.user_agent = navigator.userAgent;

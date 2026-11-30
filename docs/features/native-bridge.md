@@ -29,12 +29,16 @@ All in `src-tauri/src/lib.rs`.
 | `fs_write` | raw bytes, `x-path` | writes the file, creating parent folders |
 | `save_download` | raw bytes, `x-name` | writes to `~/Downloads/<name>`, `name 2.ext`… if taken; returns the path |
 | `reveal` | `path`, `file?` | `open -R path/file` or `open path`, then `open -a Finder` (Finder to the front). Show folder passes the file only when one was saved |
+| events `settings` / `editor` | — | Settings window → editor: settings keys and flags (`toMain`); editor → Settings window: update state ([decision 0007](../decisions/0007-settings-window.md)) |
 | `copy_file` | raw bytes of an exported file | puts them on the general pasteboard under the type read from their first bytes (`uti_of`: `public.png`, `public.jpeg`, `com.compuserve.gif`, `public.mpeg-4`; NSPasteboard via the Objective-C runtime, on the main thread); refuses anything else |
 | `open_mail` | `url` | `open mailto:…`; refuses other schemes; fails when no mail app is set up |
 | `pick_folder` | `start?` | native folder dialog titled "Save previews to"; returns the path or null |
 | `key_status` | — | `{openai:bool, google:bool}` from the items' attributes (`security find-generic-password` without `-w`), so no Keychain password prompt; the secret is read only by `ai_request` |
 | `key_set` | `provider`, `value` | saves to Keychain; empty removes; validates the key shape |
 | `ai_request` | `provider`, `url`, `json?`, `form?` | POST with the provider's key; see below |
+| `open_settings` | — | opens the Settings window (or brings it forward); see [architecture](architecture.md) |
+| `fit_window` | `width`, `height`, `center` | Settings window only: inner size in points; `center` places it on the editor window |
+| `close_window` | — | closes the calling window; refused for the editor window |
 | `window_ready` | — | the page has painted: makes the transparent launch window visible and focuses it (once; nothing in a self-test) |
 | `set_window_theme` | `theme?`, `rgb?` | title bar theme (`light`/`dark`, null = system) and window background = the page's computed background; called by `applyTheme`, so resizing never shows white strips |
 | `app_info` | — | `{version, build, channel}` (`channel` = `dev` for Social Previews Dev, else `release`): version from `tauri.conf.json`, build = local build time `YYYYMMDD.HHMM` stamped by `build.rs` (re-stamped when `src/` or `src-tauri/src` change) |

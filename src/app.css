@@ -327,6 +327,8 @@ input[type=checkbox]:indeterminate{background-image:url("data:image/svg+xml,%3Cs
 .dtoast:not(.busy) .spin,.dtoast:not(.folder) .dtbtn{display:none}
 .dtoast.busy{padding-right:16px}
 .dtoast #dtoastT{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* a running counter (update download %): room for four characters, "100%" (about 4.6ch: % is wider than a digit), same-width digits */
+.dtnum{display:inline-block;min-width:5ch;text-align:right;font-variant-numeric:tabular-nums}
 .dtbtn{flex:none;height:28px;padding:0 12px;border:0;border-radius:5px;background:var(--blue);color:var(--onAccent);font:600 12px Inter,sans-serif;cursor:pointer}
 .dtbtn:focus-visible{outline:2px solid var(--toastInk);outline-offset:2px}
 .ov{position:fixed;inset:0;background:rgb(0 0 0/.8);display:none;place-items:center;padding:20px;z-index:9}
@@ -417,3 +419,12 @@ input[type=text]:focus,input[type=password]:focus,textarea:focus,select:focus,.n
 /* during an export the locked panels fade, so it is visible why they do not react */
 body.exporting #side,body.exporting #left{opacity:.55;transition:opacity .2s ease}
 @media(prefers-reduced-motion:reduce){body.exporting #side,body.exporting #left{transition:none}}
+
+/* the Settings window (the page with ?settings, decision 0007): only the Settings panel, filling the window;
+   the window's title bar names it, so the panel's own title row and close button are hidden */
+.setwin body{display:block;height:auto;min-height:100%;background:var(--panel);overflow:auto}
+.setwin body>:not(#settings):not(#toast):not(#dtoast):not(#ask){display:none!important}
+.setwin #settings{position:static;display:block;background:none;padding:0}
+.setwin #settings .bugdlg{width:100%;max-height:none;overflow:visible;border:0;border-radius:0;box-shadow:none}
+.setwin #settings .dlg-h{display:none}
+.setwin #settings .dlg-top{padding-top:12px}
