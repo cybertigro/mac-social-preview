@@ -494,24 +494,40 @@ fn bundle_of(exe: &Path) -> Option<PathBuf> {
         .then(|| bundle.to_path_buf())
 }
 
+/// The detached helper `relaunch` runs: `$1` this pid, `$2` the bundle, `$3` the bundle id.
+/// 1. Waits up to 10 s for the process to end; still running then, `open -n` starts a new instance
+///    (a plain `open` would only reach the dying one).
+/// 2. Waits up to 5 s until LaunchServices no longer lists the app: it drops a quit app ~0.1 s after
+///    the process ends, and an `open` in that gap sends "reopen" to the dead process (procNotFound,
+///    -600) and launches nothing; 0.1.9 → 0.1.10 did not come back for this.
+/// 3. Opens the bundle and checks that a process runs from it within 3 s; up to 3 tries.
+const RELAUNCH_SH: &str = r#"
+listed() { [ -n "$(/usr/bin/lsappinfo find bundleid="$3")" ]; }
+running() { /usr/bin/pgrep -f "$2/Contents/MacOS/" >/dev/null; }
+i=0; while kill -0 "$1" 2>/dev/null && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done
+if kill -0 "$1" 2>/dev/null; then exec /usr/bin/open -n "$2"; fi
+i=0; while listed "$@" && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
+n=0; while [ $n -lt 3 ]; do
+  /usr/bin/open "$2"
+  i=0; while [ $i -lt 30 ]; do running "$@" && exit 0; sleep 0.1; i=$((i+1)); done
+  n=$((n+1))
+done
+"#;
+
 /// Restarts the updated app as one instance. Tauri's `restart` runs `open -n` while this process
 /// still lives, so macOS shows the new instance as a second Dock icon. Instead a detached helper
-/// waits (up to 10 s) for this process to end, then opens the bundle the usual way (`open -n` if it is still
-/// running then); this process quits.
+/// (`RELAUNCH_SH`) waits for this process to end and for LaunchServices to drop it, then opens the
+/// bundle the usual way; this process quits.
 fn relaunch(app: &tauri::AppHandle) -> Result<(), String> {
     use std::os::unix::process::CommandExt;
     let Some(bundle) = std::env::current_exe().ok().and_then(|e| bundle_of(&e)) else {
         app.restart()
     };
     Command::new("/bin/sh")
-        .args([
-            "-c",
-            // still running after 10 s: a plain open would only reach the dying instance, so -n starts a new one
-            r#"i=0; while kill -0 "$1" 2>/dev/null && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done; if kill -0 "$1" 2>/dev/null; then exec /usr/bin/open -n "$2"; else exec /usr/bin/open "$2"; fi"#,
-            "relaunch",
-        ])
+        .args(["-c", RELAUNCH_SH, "relaunch"])
         .arg(std::process::id().to_string())
         .arg(&bundle)
+        .arg(&app.config().identifier)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())

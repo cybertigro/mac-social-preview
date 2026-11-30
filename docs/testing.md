@@ -40,7 +40,7 @@ Needs real interaction; unverified until someone does it:
 - Frame right-click → Copy to clipboard in each format (JPG, PNG, GIF, MP4) and scale: the toast names the frame, settings and size; paste into Preview / a chat gives the same image as Export; with several frames selected the item is off.
 - Settings window: only the red button in the title bar; stays above the editor window when the editor is clicked, never above other apps; opens from the gear and ⌘,; a second open brings it forward; no focus ring until Tab; Esc and ⌘W close it; theme, hints, font defaults, adding/uploading/removing a font, keys and Check for updates / Update in it take effect in the editor at once and survive a relaunch.
 - Launch maximized and in each theme (app theme ≠ system theme too): no small window that grows, no white or light flash; the window appears at its size in its theme.
-- Update through the Update button (needs a release newer than the one installed, which must itself have `relaunch`): the app comes back on the same Dock icon, in front.
+- Update through the Update button (needs a release newer than the one installed, which must itself have the `lsappinfo` wait in `RELAUNCH_SH`, i.e. after 0.1.10): the app comes back on the same Dock icon, in front.
 - Dragging a sidebar label changes nothing; dragging a value field or a padding letter does.
 
 ## Gaps
