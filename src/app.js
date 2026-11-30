@@ -49,6 +49,7 @@ function layout(){
   if(dirty.size&&!raf)raf=requestAnimationFrame(flushDraw);
   world.querySelectorAll('.rlbl').forEach(e=>e.remove());
   world.insertAdjacentHTML('afterbegin',rowLabels());
+  applyEmpty();
 }
 layout();
 
@@ -56,7 +57,7 @@ layout();
 const shared=s=>{
   const tip=s==='o'?' title="Double-click to restore the global value"':'';
   // alignment sits with its text: here for a frame's overrides, in Title style / Subtitle style for the global ones
-  const alignRow=(k,l)=>`<div class="prow wide" data-f="${k}"><span class="pl"${tip}>${l}</span><div class="seg" data-s="${s}" data-k="${k}"><button data-v="left" aria-label="Align left" title="Left"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 3h12M2 7h8M2 11h10"/></svg></button><button data-v="center" aria-label="Align center" title="Center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 3h12M4 7h8M3 11h10"/></svg></button><button data-v="right" aria-label="Align right" title="Right"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 3h12M6 7h8M4 11h10"/></svg></button></div></div>`;
+  const alignRow=(k,l)=>`<div class="prow wide" data-f="${k}"><span class="pl"${tip}>${l}</span><div class="seg" data-s="${s}" data-k="${k}"><button data-v="left" aria-label="Align left" title="Left"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h8M2 12h10"/></svg></button><button data-v="center" aria-label="Align center" title="Center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M4 8h8M3 12h10"/></svg></button><button data-v="right" aria-label="Align right" title="Right"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M6 8h8M4 12h10"/></svg></button></div></div>`;
   const range=(k,l,a,b,st)=>`<div class="prow" data-f="${k}"><span class="pl"${tip}>${l}</span><input type="range" data-s="${s}" data-k="${k}" min="${a}" max="${b}" step="${st}" aria-label="${l}"><input class="v num" inputmode="decimal" aria-label="${l} value"></div>`;
   return (s==='o'?`<div class="prow full" data-f="title"><span class="pl"${tip}>Title text</span><textarea data-s="o" data-k="title" aria-label="Title text for this frame"></textarea></div>`+range('size','Title size',0,1.6,0.05)+alignRow('align','Title align')+range('subSize','Subtitle size',0,2,0.05)+alignRow('subAlign','Subtitle align'):'')+`
   <div class="prow wide" data-f="pos"><span class="pl"${tip}>Position</span><div class="seg" data-s="${s}" data-k="pos"><button data-v="top" aria-label="Position top" title="Top"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2" y="1.75" width="12" height="12.5" rx="2" stroke-width="1.2" opacity=".3"/><path d="M5 5h6"/></svg></button><button data-v="center" aria-label="Position center" title="Center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2" y="1.75" width="12" height="12.5" rx="2" stroke-width="1.2" opacity=".3"/><path d="M5 8h6"/></svg></button><button data-v="bottom" aria-label="Position bottom" title="Bottom"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2" y="1.75" width="12" height="12.5" rx="2" stroke-width="1.2" opacity=".3"/><path d="M5 11h6"/></svg></button></div></div>`+range('gap','Gap',0,0.15,0.005)+
@@ -68,16 +69,22 @@ $('#gShared').innerHTML=shared('g');$('#oShared').innerHTML=shared('o');
 // frames + layers
 world.innerHTML=rowLabels()+cards.map((c,i)=>`<div class="frame" data-card="${i}" tabindex="0" role="button" aria-label="${c.name}, ${c.w} by ${c.h}" style="left:${c.fx}px;top:${c.fy}px;width:${c.w}px;height:${c.h}px"><div class="lbl"><b>${c.label}</b><u class="own" hidden title="Has overrides">●</u></div><button class="fexp" data-open="${i}" title="Open editor" aria-label="Open editor for ${c.name}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg></button><span class="fdim">${c.w} × ${c.h}</span><canvas width="${c.w}" height="${c.h}"></canvas></div>`).join('');
 cards.forEach((c,i)=>{c.el=world.querySelector(`[data-card="${i}"]`);c.cv=c.el.querySelector('canvas');c.own=c.el.querySelector('.own')});
+// frames that intersect the canvas viewport (any part); the GIF animation does nothing while this is empty
+const seen=new Set();
 
-function sample(){
+// the built-in sample background; `restore` puts back frame positions saved on it
+function sample(restore){
   const c=document.createElement('canvas');c.width=1600;c.height=1200;const g=c.getContext('2d');
   const lg=g.createLinearGradient(0,0,1600,1200);lg.addColorStop(0,'#1d3b53');lg.addColorStop(.55,'#3f6f6a');lg.addColorStop(1,'#e0a458');
   g.fillStyle=lg;g.fillRect(0,0,1600,1200);
   for(let i=0;i<9;i++){g.fillStyle=`rgba(255,255,255,${.04+i*.012})`;g.beginPath();g.arc(1150-i*40,380+i*20,320-i*30,0,7);g.fill()}
   g.fillStyle='rgba(10,20,30,.55)';g.beginPath();g.moveTo(0,1200);g.lineTo(0,820);g.lineTo(380,600);g.lineTo(700,860);g.lineTo(1050,640);g.lineTo(1600,900);g.lineTo(1600,1200);g.fill();
-  const im=new Image();im.onload=()=>{if(!img){img=im;imgURL=im.src;imgSig='sample';$('#thumb').src=imgURL;drawAll();clearTimeout(H.t);H.last=snap()}};im.src=c.toDataURL();
+  const im=new Image();im.onload=()=>{if(!img){img=im;imgURL=im.src;imgSig='sample';$('#thumb').src=imgURL;if(restore)restore();cards.forEach(c=>clamp(c));drawAll();clearTimeout(H.t);H.last=snap()}};im.src=c.toDataURL();
 }
 
+// a photo larger than 2560 px is drawn on screen from a copy at that size (exports use the original)
+let imgPrev=null,imgPrevOf=null;
+function makePreview(){imgPrev=null;imgPrevOf=null;if(!img||anim)return;const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,k=2560/Math.max(w,h);if(k>=1)return;const c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(img,0,0,c.width,c.height);imgPrev=c;imgPrevOf=img}
 function geom(c){const s=Math.max(c.w/img.width,c.h/img.height)*c.z;const dw=img.width*s,dh=img.height*s;return{dw,dh,mx:(dw-c.w)/2,my:(dh-c.h)/2}}
 function clamp(c){if(!img)return;const g=geom(c);c.x=Math.max(-g.mx,Math.min(g.mx,c.x));c.y=Math.max(-g.my,Math.min(g.my,c.y))}
 function wrap(ctx,text,maxW){
@@ -91,16 +98,30 @@ function wrap(ctx,text,maxW){
 }
 const dirty=new Set();let raf=0;
 function draw(c){dirty.add(c);if(!raf)raf=requestAnimationFrame(flushDraw)}
-function flushDraw(){
-  cancelAnimationFrame(raf);raf=0;let any=false;
-  for(const c of dirty){if(c.hidden&&c!==ed)continue;dirty.delete(c);drawNow(c);any=true}
-  if(any&&(guideHold||document.querySelector('.pg,.gg')))updateGuides();
+// a frame is drawn only when it can be seen: inside the canvas viewport, not under the frame editor or the
+// opaque AI window. The rest stay in `dirty` and are drawn when they come into view (applyView, closing)
+// or when an export needs them (blobOf). Nothing is drawn while the app starts (booting).
+let booting=true;
+const guideEls=[document.getElementsByClassName('pg'),document.getElementsByClassName('gg')];
+const seenIO=new IntersectionObserver(es=>{es.forEach(e=>e.isIntersecting?seen.add(e.target):seen.delete(e.target));flushSoon()},{root:vp});
+cards.forEach(c=>seenIO.observe(c.el));
+function onScreen(c){
+  if(c===ed)return true;
+  if(ed||!$('#ai').hidden)return false;
+  const v=vp.getBoundingClientRect(),r=c.el.getBoundingClientRect();
+  return r.right>v.left&&r.left<v.right&&r.bottom>v.top&&r.top<v.bottom;
 }
+function flushDraw(){
+  cancelAnimationFrame(raf);raf=0;if(booting)return;let any=false;
+  for(const c of dirty){if(c.hidden&&c!==ed)continue;if(!onScreen(c))continue;dirty.delete(c);try{drawNow(c)}catch(e){console.error(e)}any=true}
+  if(any&&(guideHold||guideEls[0].length||guideEls[1].length))updateGuides();
+}
+const flushSoon=()=>{if(dirty.size&&!raf)raf=requestAnimationFrame(flushDraw)};
 function drawNow(c,cv,k){
   if(!(cv instanceof HTMLCanvasElement)){cv=c.cv;k=1}k=k||1;
   const ctx=cv.getContext('2d'),W=c.w,H=c.h,m=Math.min(W,H);ctx.setTransform(k,0,0,k,0,0);
   ctx.shadowColor='transparent';ctx.fillStyle='#222';ctx.fillRect(0,0,W,H);
-  if(img){const g=geom(c);ctx.drawImage(img,(W-g.dw)/2+c.x,(H-g.dh)/2+c.y,g.dw,g.dh)}
+  if(img){const g=geom(c);ctx.drawImage(cv===c.cv&&imgPrev&&imgPrevOf===img?imgPrev:img,(W-g.dw)/2+c.x,(H-g.dh)/2+c.y,g.dw,g.dh)}
   const dim=+eff(c,'dim'),pos=eff(c,'pos'),align=eff(c,'align'),subAlign=eff(c,'subAlign');
   if(dim>0){
     if(pos==='center'){ctx.fillStyle=`rgba(0,0,0,${dim*.55})`;ctx.fillRect(0,0,W,H)}
@@ -155,7 +176,9 @@ function syncNets(){
   $('#nets').querySelectorAll('.fitem').forEach(b=>{const c=cards[+b.dataset.fi];b.classList.toggle('sel',sels.includes(c));b.querySelector('i').hidden=!Object.keys(c.ov).length});
   $('#nets').querySelectorAll('.netg').forEach(g=>{const fs=cards.filter(c=>c.net===g.dataset.net);g.classList.toggle('hid',fs.every(c=>c.hidden));g.querySelector('.net').classList.toggle('sel',fs.length>1&&fs.every(c=>sels.includes(c)))});
 }
-function applyLeft(){document.body.classList.toggle('lc',!X.left);$('#lt').setAttribute('aria-pressed',String(!!X.left))}
+function applyLeft(){document.body.classList.toggle('lc',!X.left);$('#lt').setAttribute('aria-pressed',String(!!X.left));applyEmpty()}
+// canvas empty state: when every frame is hidden, point to the eye buttons in the Networks panel (and to the panel toggle while it is closed)
+function applyEmpty(){const none=!cards.some(c=>!c.hidden);$('#vpEmpty').hidden=!none;if(none)$('#vpEmptyT').textContent=X.left?'Show them with the eye buttons in the Networks panel on the left.':'Open the Networks panel with the button at the top left, then show frames with the eye buttons.'}
 $('#lt').onclick=()=>{X.left=!X.left;applyLeft();saveSoon()};
 {
   const box=$('#nets');let d=null;
@@ -255,15 +278,20 @@ function syncUI(){
   if(multi){$('#selName').textContent=`Selected: ${sels.length}`;$('#selSize').textContent=''}
   else if(sel){$('#selName').textContent=sel.name;$('#selSize').textContent=`${sel.w}×${sel.h}`;$('#imgZoom').value=sel.z;$('#imgZoomV').value=Math.round(sel.z*100)+'%';}
   $('#docName').textContent=G.title.trim()?'/ '+G.title.trim().slice(0,40):'';
-  fitLabels();
+  // labels are measured again only when the visible panel or its sections change
+  const lk=$('#pFrame').hidden+'|'+(sels.length>1)+'|'+X.closedSecs.join();if(lk!==fitKey){fitKey=lk;fitLabels()}
 }
+let fitKey='',fitRaf=0;
+function fitSoon(){if(!fitRaf)fitRaf=requestAnimationFrame(()=>{fitRaf=0;fitLabels()})}
 function set(s,k,v){
   if(s==='g'){G[k]=v;if(k==='font'||k==='subFont'||k==='weight'||k==='subWeight')loadFont();drawAll()}
   else if(s==='o'){if(!sels.length)return;sels.forEach(x=>{x.ov[k]=v;draw(x)})}
   else if(s==='e'){if(!sels.length)return;sels.forEach(x=>{x.exp[k]=v})}
   else{X[k]=v;if(k==='theme')applyTheme();if(k==='hideHints')applyHints()}
-  syncUI();saveSoon();
+  syncSoon();saveSoon();
 }
+// many inputs per frame (a slider drag) sync the controls once
+let syncRaf=0;function syncSoon(){if(!syncRaf)syncRaf=requestAnimationFrame(()=>{syncRaf=0;syncUI()})}
 document.addEventListener('input',e=>{
   const el=e.target,k=el.dataset&&el.dataset.k;if(!k)return;
   set(el.dataset.s,k,el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value);
@@ -305,28 +333,33 @@ document.addEventListener('dblclick',e=>{
   sels.forEach(x=>{keys.forEach(k=>delete x.ov[k]);draw(x)});syncUI();saveSoon();
 });
 $('#resetG').onclick=async()=>{if(!await ask('Reset to defaults?','Fonts, sizes, colours, layout, title and subtitle go back to their defaults, and the image to the sample picture. Frame overrides stay. Undo brings back the settings and texts, not the image.','Reset'))return;
-  histCommit();STYLE.forEach(k=>G[k]=defOf(k));G.title=DEF.title;G.sub=DEF.sub;
+  if(exporting)return toast('Wait for the export to finish');
+  // the state before the reset goes onto the undo stack, so Undo brings the settings and texts back
+  histCommit();const before=H.last;STYLE.forEach(k=>G[k]=defOf(k));G.title=DEF.title;G.sub=DEF.sub;
   // the image: the stored one is forgotten, positions reset, the sample comes back (sample() draws once it loads)
   if(anim){anim.frames.forEach(f=>f.bm.close&&f.bm.close());anim=null}
   if(imgURL&&imgURL.startsWith('blob:'))URL.revokeObjectURL(imgURL);
-  img=null;imgURL='';imgSig='';cards.forEach(c=>{c.z=1;c.x=0;c.y=0});animUI();
+  img=null;imgPrev=null;imgPrevOf=null;imgURL='';imgSig='';cards.forEach(c=>{c.z=1;c.x=0;c.y=0});animUI();
   idb('readwrite',s=>s.delete('img')).catch(()=>{});sample();
-  loadFont();drawAll();syncUI();clearTimeout(H.t);H.last=snap();toast('Reset to defaults')};
+  loadFont();drawAll();syncUI();clearTimeout(H.t);if(before!==null){H.undo.push(before);if(H.undo.length>40)H.undo.shift();H.redo=[]}H.last=snap();histUI();toast('Reset to defaults')};
 $('#resetO').onclick=()=>{if(!sels.length)return;sels.forEach(x=>{x.ov={};draw(x)});syncUI();saveSoon();toast(sels.length>1?'Selected frames use the global style':'Frame uses the global style')};
 $('#resetAll').onclick=async()=>{if(!cards.some(c=>Object.keys(c.ov).length||Object.keys(c.exp).length))return toast('No frame has overrides');if(!await ask('Reset all overrides?','Every frame goes back to the global settings. You can undo this.','Reset'))return;cards.forEach(c=>{c.ov={};c.exp={}});drawAll();syncUI();toast('Overrides cleared on all frames')};
 $('#imgZoom').addEventListener('input',()=>sel&&setZoom(sel,+$('#imgZoom').value));
 
 $('#z100').onclick=()=>zoomToSel(1);
 $('#zSel').onclick=()=>zoomToSel();
-function applySw(){X.sw=Math.max(320,Math.min(600,Math.round(+X.sw||320)));X.lw=Math.max(180,Math.min(420,Math.round(+X.lw||220)));X.aw=Math.max(224,Math.min(1300,Math.round(+X.aw||324)));const r=document.documentElement.style;r.setProperty('--sw',X.sw+'px');r.setProperty('--lw',X.lw+'px');r.setProperty('--aw',X.aw+'px')}
+function applySw(){X.sw=Math.max(320,Math.min(600,Math.round(+X.sw||320)));X.lw=Math.max(180,Math.min(420,Math.round(+X.lw||220)));X.aw=Math.max(224,Math.min(1300,Math.round(+X.aw||324)));const r=document.documentElement.style;r.setProperty('--sw',X.sw+'px');r.setProperty('--lw',X.lw+'px');r.setProperty('--aw',X.aw+'px');
+  [['#rsz',X.sw,320,600],['#rszL',X.lw,180,420],['#rszA',X.aw,224,1300]].forEach(([q,v,a,b])=>{const h=$(q);if(h){h.setAttribute('aria-valuenow',v);h.setAttribute('aria-valuemin',a);h.setAttribute('aria-valuemax',b)}})}
 {
   [['#rsz','sw',-1,320],['#rszL','lw',1,220],['#rszA','aw',-1,324]].forEach(([id,key,dir,def])=>{
     const h=$(id);let d=null;
     h.addEventListener('pointerdown',e=>{d={x:e.clientX,w:X[key]};h.setPointerCapture(e.pointerId);h.classList.add('on');document.body.classList.add('resizing');e.preventDefault()});
-    h.addEventListener('pointermove',e=>{if(!d)return;X[key]=d.w+dir*(e.clientX-d.x);applySw()});
+    let rq=0;h.addEventListener('pointermove',e=>{if(!d)return;X[key]=d.w+dir*(e.clientX-d.x);if(!rq)rq=requestAnimationFrame(()=>{rq=0;applySw()})});
     const end=()=>{if(!d)return;d=null;h.classList.remove('on');document.body.classList.remove('resizing');saveSoon()};
     h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);
     h.addEventListener('dblclick',()=>{X[key]=def;applySw();saveSoon()});
+    // ←/→ move the handle 16 px (Shift: 48)
+    h.addEventListener('keydown',e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();X[key]+=(e.key==='ArrowRight'?1:-1)*dir*(e.shiftKey?48:16);applySw();saveSoon()});
   });
 }
 // theme: own choice wins; "auto" follows the host's data-theme, then the system
@@ -352,8 +385,9 @@ function select(c,add){
 
 
 // viewport: pan / zoom
-function applyView(){world.style.transform=`translate(${V.px}px,${V.py}px) scale(${V.z})`;world.style.setProperty('--z',V.z);$('#zTxt').textContent=Math.round(V.z*100)+'%'}
-function zoomAt(nz,mx,my){nz=Math.max(.02,Math.min(4,nz));V.px=mx-(mx-V.px)*nz/V.z;V.py=my-(my-V.py)*nz/V.z;V.z=nz;V.touched=true;applyView()}
+function applyView(){world.style.transform=`translate(${V.px}px,${V.py}px) scale(${V.z})`;world.style.setProperty('--z',V.z);$('#zTxt').textContent=Math.round(V.z*100)+'%';flushSoon()}
+let viewRaf=0;const viewSoon=()=>{if(!viewRaf)viewRaf=requestAnimationFrame(()=>{viewRaf=0;applyView()})};
+function zoomAt(nz,mx,my){nz=Math.max(.02,Math.min(4,nz));V.px=mx-(mx-V.px)*nz/V.z;V.py=my-(my-V.py)*nz/V.z;V.z=nz;V.touched=true;viewSoon()}
 function fitBox(x,y,w,h,maxZ,padL){padL=padL||0;const r=vp.getBoundingClientRect(),m=60;const z=Math.min((r.width-m*2-padL)/w,(r.height-m*2)/h,maxZ||4);V.z=Math.max(.02,z);V.px=padL/2+r.width/2-(x+w/2)*V.z;V.py=r.height/2-(y+h/2)*V.z;applyView()}
 function fitAll(){let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;const vc=cards.filter(c=>!c.hidden);if(!vc.length)return;vc.forEach(c=>{x1=Math.min(x1,c.fx);y1=Math.min(y1,c.fy-40);x2=Math.max(x2,c.fx+c.w);y2=Math.max(y2,c.fy+c.h)});fitBox(x1,y1,x2-x1,y2-y1,1,130)}
 function selBox(){let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;sels.forEach(c=>{x1=Math.min(x1,c.fx);y1=Math.min(y1,c.fy);x2=Math.max(x2,c.fx+c.w);y2=Math.max(y2,c.fy+c.h)});return{x:x1,y:y1,w:x2-x1,h:y2-y1}}
@@ -386,7 +420,7 @@ $('#zMenu').addEventListener('keydown',e=>{
   else if(e.key==='Escape'){closeZMenu();$('#zVal').focus()}
 });
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.zwrap'))closeZMenu()});
-new ResizeObserver(()=>{if(!V.touched)fitAll()}).observe(vp);
+new ResizeObserver(()=>{if(!V.touched)fitAll();flushSoon()}).observe(vp);
 
 let act=null,lastDown=null;
 // two-finger pinch on touch screens: zoom around the midpoint and pan with it
@@ -445,7 +479,7 @@ vp.addEventListener('wheel',e=>{
   if(e.ctrlKey||e.metaKey){zoomAt(V.z*Math.exp(-e.deltaY*.01),e.clientX-r.left,e.clientY-r.top);return}
   const fr=e.target.closest('.frame');
   if(e.altKey&&fr){const c=cards[+fr.dataset.card];select(c);setZoom(c,c.z*(e.deltaY<0?1.06:1/1.06));return}
-  V.px-=e.shiftKey&&!e.deltaX?e.deltaY:e.deltaX;V.py-=e.shiftKey&&!e.deltaX?0:e.deltaY;V.touched=true;applyView();
+  V.px-=e.shiftKey&&!e.deltaX?e.deltaY:e.deltaX;V.py-=e.shiftKey&&!e.deltaX?0:e.deltaY;V.touched=true;viewSoon();
 },{passive:false});
 vp.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o)openEd(cards[+o.dataset.open])});
 // keyboard: Tab to a frame selects it, Enter or Space opens the editor; focus must never scroll the clipped viewport
@@ -472,12 +506,12 @@ function fitEd(){if(!ed)return;const st=$('#edStage'),r=st.getBoundingClientRect
   $('#edView').textContent='· '+Math.round(k*100)+'%';updEdBg()}
 new ResizeObserver(fitEd).observe($('#edStage'));
 function openEd(c){
-  if(ed)closeEd();
+  if(ed)closeEd();remember();
   select(c);ed=c;edHost.appendChild(c.cv);$('#edStage').appendChild(edOuter);
   $('#edName').textContent=c.name;$('#edSize').textContent=`${c.w}×${c.h}`;
   $('#ed').classList.add('on');['#z100','#zSel'].forEach(q=>$(q).hidden=true);fitEd();$('#edClose').focus();
 }
-function closeEd(){if(!ed)return;edHost.querySelectorAll('.pg,.gg').forEach(e=>e.remove());clearTimeout(bgT);edBg.classList.remove('show');$('#ed').classList.remove('act');ed.el.appendChild(ed.cv);edOuter.remove();ed=null;$('#ed').classList.remove('on');['#z100','#zSel'].forEach(q=>$(q).hidden=false)}
+function closeEd(){if(!ed)return;edHost.querySelectorAll('.pg,.gg').forEach(e=>e.remove());clearTimeout(bgT);edBg.classList.remove('show');$('#ed').classList.remove('act');ed.el.appendChild(ed.cv);edOuter.remove();ed=null;$('#ed').classList.remove('on');['#z100','#zSel'].forEach(q=>$(q).hidden=false);flushSoon();refocus()}
 {
   const st=$('#edStage');let p=null;
   let bg=false;
@@ -494,6 +528,8 @@ const typing=()=>{const a=document.activeElement;return a&&(a.tagName==='TEXTARE
 const inControl=()=>{const a=document.activeElement;return !!a&&a!==document.body&&!vp.contains(a)&&(a.tagName==='INPUT'||a.tagName==='SELECT'||a.tagName==='TEXTAREA'||a.tagName==='BUTTON'||a.getAttribute('role')==='button')};
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!$('#ask').hidden)return;
+  // during an export the selection stays as it is
+  if(exporting&&(e.key==='Escape'||e.key==='ArrowDown'||e.key==='ArrowUp'))return;
   if(e.key==='Escape'&&!$('#ai').hidden){closeAI();return}
   if(e.key==='Escape'&&!$('#settings').hidden){closeSet();return}
   if(e.key==='Escape'&&!$('#bug').hidden){closeBug();return}
@@ -533,8 +569,8 @@ function restore(str){
   layout();renderNets();loadFont();drawAll();syncUI();if(ed)fitEd();
   H.last=snap();H.busy=false;saveSettings();histUI();
 }
-function undo(){histCommit();if(!H.undo.length)return;H.redo.push(H.last);restore(H.undo.pop());toast('Undo')}
-function redo(){histCommit();if(!H.redo.length)return;H.undo.push(H.last);restore(H.redo.pop());toast('Redo')}
+function undo(){if(exporting)return;histCommit();if(!H.undo.length)return;H.redo.push(H.last);restore(H.undo.pop());toast('Undo')}
+function redo(){if(exporting)return;histCommit();if(!H.redo.length)return;H.undo.push(H.last);restore(H.redo.pop());toast('Redo')}
 $('#undoBtn').onclick=undo;$('#redoBtn').onclick=redo;
 // ⌘Z / ⇧⌘Z arrive from the app menu: in a text field they edit the text, elsewhere the canvas history
 if(window.__native)__native.listen('menu',e=>{const id=e.payload;if(editingText())document.execCommand(id);else if(id==='undo')undo();else redo()});
@@ -572,16 +608,19 @@ const saveImage=blob=>idb('readwrite',s=>s.put(blob,'img')).catch(()=>{});
 const loadImage=()=>idb('readonly',s=>s.get('img')).catch(()=>null);
 function loadFont(){cards.forEach(c=>c._lk=null);Promise.all([document.fonts.load(`${G.weight} 40px "${G.font}"`,'AaАа'),document.fonts.load(`${G.subWeight} 40px "${G.subFont}"`,'AaАа')]).finally(()=>{cards.forEach(c=>c._lk=null);drawAll()})}
 document.fonts.ready.then(()=>{cards.forEach(c=>{c._lk=null;draw(c)})});
+document.fonts.addEventListener('loadingdone',()=>{cards.forEach(c=>{c._lk=null;draw(c)});fitSoon()});
 
 // image input
 // animated GIF: frames decoded to bitmaps, played into one canvas that the frames draw from
+// decoded GIF frames are full bitmaps: at most 2560 px on a side and 120 Mpx for all frames (≈480 MB)
+const gifScale=(w,h,n)=>Math.min(1,2560/Math.max(w,h),Math.sqrt(120e6/(Math.max(1,n)*w*h)));
 async function decodeGif(blob){
   const buf=await blob.arrayBuffer();const out=[];
   if(window.ImageDecoder){
     try{
       const dec=new ImageDecoder({data:buf,type:'image/gif'});await dec.tracks.ready;
       const n=Math.min(dec.tracks.selectedTrack.frameCount,300);
-      for(let i=0;i<n;i++){const {image}=await dec.decode({frameIndex:i});const bm=await createImageBitmap(image);out.push({bm,delay:Math.max(20,Math.round((image.duration||100000)/1000))});image.close()}
+      for(let i=0;i<n;i++){const {image}=await dec.decode({frameIndex:i});const k=gifScale(image.displayWidth,image.displayHeight,n);const bm=await createImageBitmap(image,k<1?{resizeWidth:Math.round(image.displayWidth*k),resizeHeight:Math.round(image.displayHeight*k),resizeQuality:'high'}:{});const d=Math.round((image.duration||0)/1000);out.push({bm,delay:d<=10?100:d});image.close()}
       dec.close();if(out.length)return out;
     }catch(_){out.length=0}
   }
@@ -594,7 +633,8 @@ async function decodeGif(blob){
     else if(prev&&prev.disposal===3&&saved)px.set(saved);
     if(f.disposal===3)saved=px.slice();
     r.decodeAndBlitFrameRGBA(i,px);
-    out.push({bm:await createImageBitmap(new ImageData(px.slice(),W,H)),delay:Math.max(20,(f.delay||10)*10)});prev=f;
+    // browsers play a delay of 0 or 1 hundredths as 100 ms; frames are scaled to the memory budget (gifScale)
+    const k=gifScale(W,H,n);out.push({bm:await createImageBitmap(new ImageData(px.slice(),W,H),k<1?{resizeWidth:Math.round(W*k),resizeHeight:Math.round(H*k),resizeQuality:'high'}:{}),delay:f.delay<=1?100:f.delay*10});prev=f;
   }
   return out;
 }
@@ -602,7 +642,9 @@ const animCv=document.createElement('canvas');let animIdx=-1,animT0=0,animPlay=t
 function showAnimFrame(i){if(!anim||i===animIdx)return;animIdx=i;const g=animCv.getContext('2d');g.clearRect(0,0,animCv.width,animCv.height);g.drawImage(anim.frames[i].bm,0,0)}
 function animTick(now){
   if(!anim){useBlob.looping=false;return}
-  if(animPlay&&!animHold){
+  // nothing to show: no frame in view, or every frame covered by the AI window (the frame editor counts as visible)
+  const visible=ed||($('#ai').hidden&&seen.size&&!document.hidden);
+  if(animPlay&&!animHold&&visible){
     const t=(now-animT0)%anim.total;let acc=0,i=0;
     for(;i<anim.frames.length;i++){acc+=anim.frames[i].delay;if(t<acc)break}
     const before=animIdx;showAnimFrame(Math.min(i,anim.frames.length-1));
@@ -622,13 +664,14 @@ async function useBlob(blob,opts){
   let frames=null;
   if(blob.type==='image/gif'){try{frames=await decodeGif(blob)}catch(_){frames=null}if(frames&&frames.length<2)frames=null}
   if(frames){
-    if(anim)anim.frames.forEach(f=>f.bm.close&&f.bm.close());
+    if(anim)anim.frames.forEach(f=>f.bm.close&&f.bm.close());imgPrev=null;imgPrevOf=null;
     anim={frames,total:frames.reduce((a,f)=>a+f.delay,0)};animCv.width=frames[0].bm.width;animCv.height=frames[0].bm.height;animIdx=-1;showAnimFrame(0);img=animCv;animT0=performance.now();
   }else{
     const im=new Image();
     const ok=await new Promise(r=>{im.onload=()=>r(true);im.onerror=()=>r(false);im.src=url});
-    if(!ok){URL.revokeObjectURL(url);return false}
-    if(anim)anim.frames.forEach(f=>f.bm.close&&f.bm.close());anim=null;img=im;
+    // an image without intrinsic size (some SVGs) cannot be placed in the frames
+    if(!ok||!im.naturalWidth||!im.naturalHeight){URL.revokeObjectURL(url);return false}
+    if(anim)anim.frames.forEach(f=>f.bm.close&&f.bm.close());anim=null;img=im;makePreview();
   }
   imgURL=url;imgSig=sig;$('#thumb').src=url;if(old&&old.startsWith('blob:'))URL.revokeObjectURL(old);
   if(opts.reset)cards.forEach(c=>{c.z=1;c.x=0;c.y=0});
@@ -638,12 +681,13 @@ async function useBlob(blob,opts){
   return true;
 }
 async function setFile(file){
-  if(!file||!file.type.startsWith('image/'))return toast('Not an image');
+  if(exporting){toast('Wait for the export to finish');return false}
+  if(!file||!file.type.startsWith('image/')){toast('Not an image');return false}
   histCommit();
-  if(!await useBlob(file,{reset:true}))return toast('Could not open the file');
+  if(!await useBlob(file,{reset:true})){toast('Could not open the file');return false}
   drawAll();syncUI();saveImage(file);
   // replacing the background is not undoable, so the position reset that comes with it is folded into the new baseline
-  clearTimeout(H.t);H.last=snap();toast(anim?`Animated GIF loaded · ${anim.frames.length} frames`:'Image loaded');
+  clearTimeout(H.t);H.last=snap();toast(anim?`Animated GIF loaded · ${anim.frames.length} frames`:'Image loaded');return true;
 }
 const drop=$('#drop'),file=$('#file');
 drop.onclick=()=>file.click();drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();file.click()}};
@@ -659,11 +703,13 @@ document.addEventListener('paste',e=>{if(modalOpen())return;if(typing()&&e.clipb
 // export
 const slug=()=>(G.title.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'').slice(0,40)||'preview');
 const mime=c=>{const f=exOf(c,'fmt');return f==='png'?'image/png':f==='gif'?'image/gif':f==='mp4'?'video/mp4':'image/jpeg'};
-const blobOf=c=>exOf(c,'fmt')==='gif'?gifBlob(c):exOf(c,'fmt')==='mp4'?mp4Blob(c):new Promise(r=>{const k=+exOf(c,'scale')||1;let cv=c.cv;if(k!==1){cv=document.createElement('canvas');cv.width=c.w*k;cv.height=c.h*k;drawNow(c,cv,k)}else if(dirty.has(c)||c.hidden){dirty.delete(c);drawNow(c)}cv.toBlob(r,mime(c),+exOf(c,'q'))});
+const blobOf=c=>exOf(c,'fmt')==='gif'?gifBlob(c):exOf(c,'fmt')==='mp4'?mp4Blob(c):new Promise((r,j)=>{const k=+exOf(c,'scale')||1;let cv=c.cv;
+  // the on-screen canvas may be drawn from the 2560 px copy (imgPrev); a file is always drawn from the original
+  if(k!==1||(imgPrev&&imgPrevOf===img)){cv=document.createElement('canvas');cv.width=c.w*k;cv.height=c.h*k;drawNow(c,cv,k)}else if(dirty.has(c)||c.hidden){dirty.delete(c);drawNow(c)}cv.toBlob(b=>b?r(b):j(new Error('Could not encode '+c.name)),mime(c),+exOf(c,'q'))});
 const nameOf=c=>`${slug()}-${c.id}${+exOf(c,'scale')>1?'@'+exOf(c,'scale')+'x':''}.${exOf(c,'fmt')}`;
 async function save(filename,data,fallbackCard){
   if(!downloads){if(fallbackCard&&exOf(fallbackCard,'fmt')==='mp4')return toast('Could not save the video');if(fallbackCard){if(data instanceof Blob)setURL($('#ovImg'),data);else $('#ovImg').src=fallbackCard.cv.toDataURL(mime(fallbackCard),+exOf(fallbackCard,'q'));$('#ov').classList.add('on')}else toast('Downloads are unavailable here. Open it in a browser');return}
-  try{await downloads.save({filename,data});if(exporting)dtShow('done','Saved '+filename);else toast('Saved: '+filename)}
+  try{const p=await downloads.save({filename,data});const nm=typeof p==='string'&&p?p.split('/').pop():filename;if(exporting)dtShow('done','Saved '+nm,p||'');else toast('Saved: '+nm)}
   catch(e){const code=e&&e.code;toast(code==='declined'?'Cancelled':code==='rate_limited'?'Wait and try again':code==='host_unavailable'?'This app cannot save files. Open it in a browser':'Could not save')}
 }
 // export toast at the bottom: shows progress while an export runs (stays), then the result
@@ -691,46 +737,83 @@ async function revealPath(dir,file){
   catch(e){toast('Could not open folder: '+String(e).slice(0,80));return false}
 }
 $('#dtoastBtn').onclick=()=>{doneHide();revealPath(dtDir,dtFiles.length===1?dtFiles[0]:null)};
+// a native command rejects with a plain string, a page error with an Error
+const errText=e=>String(e&&e.message||e||'unknown error').replace(/^Error: /,'').slice(0,90);
+// the folder for these files: picked if none yet, created, and files already there are replaced only on a yes;
+// '' when the person cancels or the folder cannot be used
+async function prepFolder(names){
+  const dir=await folderOrAsk();if(!dir){toast('Not saved: no folder chosen');return ''}
+  try{await desk.fs.mkdir(dir,{recursive:true})}catch(e){toast('Could not open the folder: '+errText(e));return ''}
+  const ex=[];for(const n of names){try{if(await desk.fs.exists(`${dir}/${n}`))ex.push(n)}catch(_){}}
+  if(ex.length&&!await ask('Replace existing files?',ex.length===1?`${ex[0]} is already in this folder.`:`${ex.length} of these files are already in this folder.`,'Replace')){toast('Not saved');return ''}
+  return dir;
+}
+const writeOne=async(dir,name,blob)=>desk.fs.writeFile(`${dir}/${name}`,new Uint8Array(await blob.arrayBuffer()));
+// saving to the folder never falls back to Downloads: a failure says why and how far it got
 async function deskWrite(files){
-  const dir=await folderOrAsk();if(!dir){toast('Not saved: no folder chosen');return true}
-  try{
-    await desk.fs.mkdir(dir,{recursive:true});
-    for(const f of files)await desk.fs.writeFile(`${dir}/${f.name}`,new Uint8Array(await f.blob.arrayBuffer()));
-    doneToast(dir,files);return true;
-  }catch(e){
-    const m=String(e&&e.message||'');
-    toast(m.startsWith('EPERM')?'No file access. Saving the usual way':'Could not write to folder: '+m.slice(0,60));return false;
-  }
+  const dir=await prepFolder(files.map(f=>f.name));if(!dir)return true;
+  let n=0;
+  try{for(const f of files){await writeOne(dir,f.name,f.blob);n++}doneToast(dir,files)}
+  catch(e){toast((n?`Saved ${n} of ${files.length}. `:'')+'Could not write to the folder: '+errText(e))}
+  return true;
 }
 async function dlCard(c){
   if(!c)return;
   xprog(`Exporting ${c.name}`);
   let blob;try{blob=await blobOf(c)}catch(e){return toast(e&&e.message?e.message:'Export failed')}
-  if(desk&&desk.fs&&await deskWrite([{name:nameOf(c),blob}]))return;
+  if(desk&&desk.fs){await deskWrite([{name:nameOf(c),blob}]);return}
   await save(nameOf(c),blob,c);
 }
 // one export at a time: GIF and MP4 encoders share the animation frame state
 let exporting=false;
+// for src/selftest.js only: the editor's state is block-scoped, these two reach it
+window.__spTest=Object.freeze({setFile:f=>setFile(f),exporting:v=>{exporting=v}});
+// while an export runs nothing that changes the frames can be touched: the sidebar, networks, canvas, undo
+// and Settings are inert, so every file of one export has the same image, texts and style
+const LOCK=['#side','#left','#vp','#undoBtn','#redoBtn','#setBtn'];
+function exportLock(on){LOCK.forEach(q=>{const e=$(q);if(e)e.inert=on});document.body.classList.toggle('exporting',on)}
 async function exportJob(fn){
   if(exporting)return toast('An export is already running');
-  exporting=true;xpre='';const btns=[$('#dlAll'),$('#dlSel')];btns.forEach(b=>b.disabled=true);
+  if(UPD.installing)return toast('An update is installing');
+  exporting=true;xpre='';const btns=[$('#dlAll'),$('#dlSel')],focus=document.activeElement;btns.forEach(b=>b.disabled=true);exportLock(true);
+  const done=()=>{exporting=false;xpre='';btns.forEach(b=>b.disabled=false);exportLock(false);animHold=false;
+    if(focus&&focus.isConnected&&focus!==document.body&&!focus.disabled&&(document.activeElement===document.body||!document.activeElement))focus.focus({preventScroll:true})};
   // ask for the folder before the frames are rendered, not after
-  if(desk&&!(await folderOrAsk())){exporting=false;btns.forEach(b=>b.disabled=false);return toast('Not saved: no folder chosen')}
-  xprog('Exporting…');
-  try{await fn()}finally{exporting=false;xpre='';btns.forEach(b=>b.disabled=false);if($('#dtoast').classList.contains('busy'))doneHide()}
+  if(desk&&!(await folderOrAsk())){done();return toast('Not saved: no folder chosen')}
+  // fonts that have not loaded (no network) would export in a fallback face: say so first
+  // (document.fonts.check is true for a family that was never declared, e.g. when the stylesheet failed to load,
+  // so a loaded face of that family is required)
+  const vis=cards.filter(c=>!c.hidden);
+  const need=[vis.some(c=>+eff(c,'size')>0&&String(eff(c,'title')).trim())&&[G.font,G.weight],G.sub.trim()&&vis.some(c=>+eff(c,'subSize')>0)&&[G.subFont,G.subWeight]].filter(Boolean);
+  await Promise.all(need.map(([f,w])=>document.fonts.load(`${w} 40px "${f}"`).catch(()=>{})));
+  const faceOk=f=>[...document.fonts].some(x=>x.family.replace(/^["']|["']$/g,'')===f&&x.status==='loaded');
+  const miss=need.map(([f])=>f).filter(f=>!faceOk(f));
+  if(miss.length&&!await ask('Font not loaded',`${[...new Set(miss)].join(', ')} has not loaded (no network?). Export with a fallback font?`,'Export anyway')){done();return}
+  animHold=true;xprog('Exporting…');
+  try{await fn()}finally{done();if($('#dtoast').classList.contains('busy'))doneHide()}
 }
 const exportSel=()=>exportJob(()=>sels.length>1?dlMany(sels):dlCard(sel));
 const dlAll=()=>{const v=cards.filter(c=>!c.hidden);if(!v.length)return toast('All frames are hidden');exportJob(()=>dlMany(v))};
 async function dlMany(list){
   try{
-    const files=[],n=list.length;
-    for(let i=0;i<n;i++){const c=list[i];xpre=n>1?`${i+1} of ${n} · `:'';xprog(`Exporting ${c.name}`);files.push({name:nameOf(c),blob:await blobOf(c)})}
-    xpre='';if(n>1)xprog(desk&&desk.fs?'Saving files…':'Packing the ZIP…');
-    if(!(desk&&desk.fs&&await deskWrite(files))){
-      await loadScript('vendor/jszip.min.js','JSZip');
-      const zip=new JSZip();files.forEach(f=>zip.file(f.name,f.blob));
-      await save(`${slug()}-previews.zip`,await zip.generateAsync({type:'blob'}));
+    const n=list.length;
+    // to the folder: each file is written as soon as it is made, so only one is held in memory
+    if(desk&&desk.fs){
+      const names=list.map(nameOf),dir=await prepFolder(names);if(!dir)return;
+      let k=0;
+      for(let i=0;i<n;i++){
+        xpre=n>1?`${i+1} of ${n} · `:'';xprog(`Exporting ${list[i].name}`);
+        const blob=await blobOf(list[i]);
+        try{await writeOne(dir,names[i],blob);k++}catch(e){xpre='';return toast((k?`Saved ${k} of ${n}. `:'')+'Could not write '+names[i]+': '+errText(e))}
+      }
+      xpre='';doneToast(dir,names.map(name=>({name})));return;
     }
+    const files=[];
+    for(let i=0;i<n;i++){const c=list[i];xpre=n>1?`${i+1} of ${n} · `:'';xprog(`Exporting ${c.name}`);files.push({name:nameOf(c),blob:await blobOf(c)})}
+    xpre='';if(n>1)xprog('Packing the ZIP…');
+    await loadScript('vendor/jszip.min.js','JSZip');
+    const zip=new JSZip();files.forEach(f=>zip.file(f.name,f.blob));
+    await save(`${slug()}-previews.zip`,await zip.generateAsync({type:'blob'}));
   }catch(e){toast(e&&e.message&&!/zip/i.test(e.message)?e.message:'Could not build the ZIP')}
 }
 $('#dlAll').onclick=dlAll;$('#dlSel').onclick=exportSel;
@@ -778,15 +861,18 @@ function gifWorkers(){
       w.onerror=e=>{e.preventDefault&&e.preventDefault();clearTimeout(t);w.terminate();res(null)};
     })));
     URL.revokeObjectURL(url);
-    return ws.filter(Boolean);
+    const ok=ws.filter(Boolean);if(!ok.length)gifPool=null;
+    return ok;
   })());
 }
-const gifJob=(w,m)=>new Promise((res,rej)=>{w.onmessage=e=>e.data&&e.data.ok?res(e.data.b):rej(new Error(e.data&&e.data.e||'GIF encoding failed'));w.onerror=e=>{e.preventDefault&&e.preventDefault();rej(new Error('GIF encoding failed'))};w.postMessage(m,[m.buf])});
+// a worker that never answers (killed by the system) fails the frame after 2 minutes and the pool is rebuilt next time
+function killPool(){const p=gifPool;gifPool=null;if(p)p.then(ws=>ws.forEach(x=>{x.dead=true;x.terminate()}))}
+const gifJob=(w,m)=>new Promise((res,rej)=>{const t=setTimeout(()=>{if(!w.dead){w.terminate();killPool()}rej(new Error('GIF encoding stopped responding'))},120000);w.onmessage=e=>{clearTimeout(t);e.data&&e.data.ok?res(e.data.b):rej(new Error(e.data&&e.data.e||'GIF encoding failed'))};w.onerror=e=>{clearTimeout(t);e.preventDefault&&e.preventDefault();rej(new Error('GIF encoding failed'))};w.postMessage(m,[m.buf])});
 async function gifBlob(c){
   const ws=await gifWorkers();
   const k=+exOf(c,'scale')||1,cv=document.createElement('canvas');cv.width=c.w*k;cv.height=c.h*k;
   const W=cv.width,Hh=cv.height,g=cv.getContext('2d',{willReadFrequently:true});
-  const n=anim?anim.frames.length:1,keep=animIdx,parts=new Array(n);animHold=true;
+  const n=anim?anim.frames.length:1,keep=animIdx,parts=new Array(n),hold0=animHold;animHold=true;
   let lastToast=0;const progress=i=>{const t=performance.now();if(n>1&&t-lastToast>300){lastToast=t;xprog(`${c.name}: frame ${i+1} of ${n}`)}};
   const frameAt=i=>{if(anim){animIdx=-1;showAnimFrame(i)}drawNow(c,cv,k);return g.getImageData(0,0,W,Hh).data};
   try{
@@ -806,7 +892,7 @@ async function gifBlob(c){
       const lib=await loadGifenc();
       for(let i=0;i<n;i++){parts[i]=gifFrame(lib,frameAt(i),W,Hh,anim?anim.frames[i].delay:0,i===0);progress(i);await new Promise(r=>setTimeout(r,0))}
     }
-  }finally{if(anim){animIdx=-1;showAnimFrame(Math.max(0,keep))}animHold=false;cards.forEach(x=>draw(x))}
+  }finally{if(anim){animIdx=-1;showAnimFrame(Math.max(0,keep))}animHold=hold0;cards.forEach(x=>draw(x))}
   return new Blob([new Uint8Array([71,73,70,56,57,97]),...parts,new Uint8Array([59])],{type:'image/gif'});
 }
 // MP4 export (H.264): animated GIF backgrounds loop to at least 3 s at 30 fps; a still image makes a 5 s clip
@@ -827,7 +913,7 @@ async function mp4Blob(c){
   const out=document.createElement('canvas');out.width=W;out.height=Hh;const og=out.getContext('2d');
   const dur=anim?Math.max(1,Math.ceil(3000/anim.total))*anim.total:5000,n=Math.round(dur/1000*FPS);
   const frameAt=t=>{t%=anim.total;let acc=0;for(let i=0;i<anim.frames.length;i++){acc+=anim.frames[i].delay;if(t<acc)return i}return anim.frames.length-1};
-  const keep=animIdx;animHold=true;let last=-2;
+  const keep=animIdx,hold0=animHold;animHold=true;let last=-2;
   try{
     for(let i=0;i<n;i++){
       if(fail)throw fail;
@@ -839,7 +925,7 @@ async function mp4Blob(c){
       if(i%30===29){xprog(`${c.name}: ${Math.round((i+1)/n*100)}%`);await new Promise(r=>setTimeout(r,0))}
     }
     await enc.flush();if(fail)throw fail;
-  }finally{try{enc.close()}catch(_){}if(anim){animIdx=-1;showAnimFrame(Math.max(0,keep))}animHold=false;cards.forEach(x=>draw(x))}
+  }finally{try{enc.close()}catch(_){}if(anim){animIdx=-1;showAnimFrame(Math.max(0,keep))}animHold=hold0;cards.forEach(x=>draw(x))}
   muxer.finalize();
   return new Blob([muxer.target.buffer],{type:'video/mp4'});
 }
@@ -878,12 +964,13 @@ $('#bugBtn').onclick=async()=>{
   bugBlob=await snapshot();btn.disabled=false;
   setURL($('#bugImg'),bugBlob);$('#bugMail').href=mailUrl();
   $('#bugClip').hidden=!(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write);
-  $('#bug').hidden=false;$('#bugMail').focus();
+  remember(btn);$('#bug').hidden=false;$('#bugMail').focus();
 };
-const closeBug=()=>{$('#bug').hidden=true};
+const closeBug=()=>{$('#bug').hidden=true;refocus()};
 $('#bugX').onclick=closeBug;
 $('#animPlay').onclick=()=>{animPlay=!animPlay;if(animPlay&&anim){let acc=0;for(let i=0;i<animIdx;i++)acc+=anim.frames[i].delay;animT0=performance.now()-acc}animUI()};
-$('#bug').addEventListener('click',e=>{if(e.target.id==='bug')closeBug()});
+let bugDown=null;$('#bug').addEventListener('pointerdown',e=>{bugDown=e.target});
+$('#bug').addEventListener('click',e=>{if(e.target.id==='bug'&&bugDown===e.target)closeBug()});
 $('#bug').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closeBug()}});
 $('#bugSave').onclick=async()=>{
   if(!bugBlob)return;
@@ -940,27 +1027,29 @@ $('#gfName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault
 $('#fuBtn').onclick=()=>$('#fuFile').click();
 async function registerUp(name,buf){const ff=new FontFace(name,buf,{weight:'100 900'});await ff.load();document.fonts.add(ff);return ff}
 $('#fuFile').onchange=async()=>{
-  const f=$('#fuFile').files[0];$('#fuFile').value='';if(!f)return;
+  const f=$('#fuFile').files[0];$('#fuFile').value='';if(!f)return;await fontsReady;
   if(!/\.(ttf|otf|woff2?)$/i.test(f.name))return toast('Unsupported font format. Use TTF, OTF, WOFF or WOFF2');
   if(f.size>10*1024*1024)return toast('Font file is too large. Maximum is 10 MB');
   let name=f.name.replace(/\.(ttf|otf|woff2?)$/i,'').replace(/[-_]+/g,' ').replace(/[^A-Za-z0-9 ]/g,'').trim().slice(0,60)||'Custom font';
   while(allFonts().includes(name))name+=' 2';
   try{
     const buf=await f.arrayBuffer();const ff=await registerUp(name,buf.slice(0));
-    upFonts.push({name,buf,ff});await idb('readwrite',s=>s.put(upFonts.map(({name,buf})=>({name,buf})),'fonts')).catch(()=>{});
+    upFonts.push({name,buf,ff});await saveUpFonts();
     renderFonts();toast(`${name} added`);
   }catch(_){toast('Could not read this font. Use a valid TTF, OTF, WOFF or WOFF2 file')}
 };
 $('#fontList').addEventListener('click',async e=>{
   const b=e.target.closest('[data-rmfont]');if(!b)return;const name=b.dataset.rmfont;
   if(X.gfonts.includes(name)){X.gfonts=X.gfonts.filter(n=>n!==name);document.querySelectorAll('link[data-gf]').forEach(l=>{if(l.dataset.gf===name)l.remove()})}
-  else{const u=upFonts.find(x=>x.name===name);if(u&&u.ff)document.fonts.delete(u.ff);upFonts=upFonts.filter(x=>x.name!==name);await idb('readwrite',s=>s.put(upFonts.map(({name,buf})=>({name,buf})),'fonts')).catch(()=>{})}
+  else{const u=upFonts.find(x=>x.name===name);if(u&&u.ff)document.fonts.delete(u.ff);upFonts=upFonts.filter(x=>x.name!==name);await saveUpFonts()}
   let changed=false;['font','subFont'].forEach(k=>{if(G[k]===name){G[k]='Inter';changed=true}});['dfont','dsubFont'].forEach(k=>{if(X[k]===name)X[k]='Inter'});renderFonts();if(changed){loadFont();syncUI()}saveSoon();toast(`${name} removed`);
 });
+// stored fonts that failed to load stay stored (upBroken), so saving the list never drops them
+let upBroken=[],fontsReady=Promise.resolve();const saveUpFonts=()=>idb('readwrite',s=>s.put([...upFonts.map(({name,buf})=>({name,buf})),...upBroken],'fonts')).catch(()=>{});
 async function initFonts(){
   X.gfonts.forEach(n=>linkGoogle(n));
   const saved=await idb('readonly',s=>s.get('fonts')).catch(()=>null);
-  if(Array.isArray(saved))for(const f of saved){try{const ff=await registerUp(f.name,f.buf.slice(0));upFonts.push({name:f.name,buf:f.buf,ff})}catch(_){}}
+  if(Array.isArray(saved))for(const f of saved){try{const ff=await registerUp(f.name,f.buf.slice(0));upFonts.push({name:f.name,buf:f.buf,ff})}catch(_){upBroken.push({name:f.name,buf:f.buf})}}
   ['dfont','dsubFont','font','subFont'].forEach(k=>{const o=k[0]==='d'?X:G;if(!allFonts().includes(o[k]))o[k]='Inter'});
   renderFonts();loadFont();syncUI();
 }
@@ -968,9 +1057,10 @@ async function initFonts(){
 function ask(title,text,ok){
   return new Promise(res=>{
     const d=$('#ask'),prev=document.activeElement;$('#askT').textContent=title;$('#askD').textContent=text;$('#askYes').textContent=ok||'OK';d.hidden=false;$('#askYes').focus();
-    const done=v=>{d.hidden=true;d.onclick=null;d.onkeydown=null;$('#askYes').onclick=null;$('#askNo').onclick=null;if(prev&&prev.focus)prev.focus();res(v)};
+    const done=v=>{d.hidden=true;d.onclick=null;d.onpointerdown=null;d.onkeydown=null;$('#askYes').onclick=null;$('#askNo').onclick=null;if(prev&&prev.focus)prev.focus();res(v)};
     $('#askYes').onclick=()=>done(true);$('#askNo').onclick=()=>done(false);
-    d.onclick=e=>{if(e.target===d)done(false)};
+    let down=null;d.onpointerdown=e=>{down=e.target};
+    d.onclick=e=>{if(e.target===d&&down===d)done(false)};
     d.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();done(false)}};
   });
 }
@@ -984,13 +1074,13 @@ const KEY_MASK='••••••••••••';
 const okKey=v=>/^[A-Za-z0-9_\-.:]{8,300}$/.test(v);
 function keysNote(){$('#keysNote').textContent='Keys are stored in the macOS Keychain. Requests go straight from the app to OpenAI or Google and are billed to your account.'}
 async function keysInit(){
-  keyFields();keysNote();let st={};try{st=await __native.invoke('key_status')}catch(_){}
+  keyFields();keysNote();let st={},kept=false;try{st=await __native.invoke('key_status')}catch(_){}
   // a key left in local storage by an older version moves into the Keychain once
   for(const p of ['openai','google']){
-    if(KEYS[p]&&KEYS[p]!==KEY_MASK&&okKey(KEYS[p])){try{await __native.invoke('key_set',{provider:p,value:KEYS[p]});st[p]=true}catch(_){}}
+    if(KEYS[p]&&KEYS[p]!==KEY_MASK&&okKey(KEYS[p])){try{await __native.invoke('key_set',{provider:p,value:KEYS[p]});st[p]=true}catch(_){kept=true}}
     KEYS[p]=st[p]?KEY_MASK:'';
   }
-  try{localStorage.removeItem(KEYS_K)}catch(_){}
+  if(!kept)try{localStorage.removeItem(KEYS_K)}catch(_){}
   $('#keyOpenai').value=KEYS.openai;$('#keyGoogle').value=KEYS.google;aiUI();
 }
 // approximate per-image prices (medium quality ~1024 px, published list prices; portrait/landscape OpenAI ≈1.5×)
@@ -1086,7 +1176,8 @@ async function ensureBg(){
   aiEnsureSel();
 }
 // masonry: each card spans as many 2 px rows as its height needs
-function masonry(){const g=$('#aiHist');if(!g)return;g.querySelectorAll('.aiw').forEach(w=>{w.style.gridRowEnd='span '+Math.max(1,Math.ceil((w.firstElementChild.getBoundingClientRect().height+10)/2))})}
+// all heights are read first, then all spans written, once per frame: no layout per card
+let masRaf=0;function masonry(){if(!masRaf)masRaf=requestAnimationFrame(()=>{masRaf=0;const g=$('#aiHist');if(!g||g.closest('[hidden]'))return;const ws=[...g.querySelectorAll('.aiw')],hs=ws.map(w=>w.firstElementChild.getBoundingClientRect().height);ws.forEach((w,i)=>{w.style.gridRowEnd='span '+Math.max(1,Math.ceil((hs[i]+10)/2))})})}
 new ResizeObserver(()=>masonry()).observe($('#aiHist'));
 function renderAIHist(){
   $('#aiHistEmpty').hidden=AI.hist.length>0;
@@ -1111,7 +1202,7 @@ function aiSrcUI(){
   const box=$('#aiSrcBox');box.hidden=AI.tab!=='edit';if(box.hidden)return;
   $('#aiSrcImg').src=AI.src?urlOf(AI.src):imgURL;$('#aiSrcBox').title='Editing the image selected in History';
 }
-function aiTab(t){AI.tab=t;document.querySelectorAll('[data-ai]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ai===t)));$('#aiGo').textContent=t==='edit'?'Edit':'Generate';$('#aiPrompt').placeholder=t==='edit'?'Describe the change, e.g. “make it sunset, add soft fog”':'Describe the image…';aiSrcUI()}
+function aiTab(t){AI.tab=t;document.querySelectorAll('[data-ai]').forEach(b=>{b.setAttribute('aria-selected',String(b.dataset.ai===t))});$('#aiGo').textContent=t==='edit'?'Edit':'Generate';$('#aiPrompt').placeholder=t==='edit'?'Describe the change, e.g. “make it sunset, add soft fog”':'Describe the image…';aiSrcUI()}
 document.querySelectorAll('[data-ai]').forEach(b=>b.onclick=()=>aiTab(b.dataset.ai));
 async function aiSave(it){
   if(!it)return;const base=(it.mode==='bg'?'background':(it.prompt||'ai').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'').slice(0,40)||'ai');
@@ -1136,16 +1227,50 @@ function fitPrompt(){const t=$('#aiPrompt'),cs=getComputedStyle(t),lh=parseFloat
   t.style.height='auto';const min=lh*2+pad,max=lh*7+pad,h=Math.max(min,Math.min(max,t.scrollHeight+parseFloat(cs.borderTopWidth)+parseFloat(cs.borderBottomWidth)));t.style.height=h+'px';t.style.overflowY=t.scrollHeight+parseFloat(cs.borderTopWidth)+parseFloat(cs.borderBottomWidth)>max+1?'auto':'hidden'}
 $('#aiPrompt').addEventListener('input',fitPrompt);
 $('#aiPrompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();aiRun()}});
-async function useItem(it){if(!it)return;const f=new File([it.blob],'ai.png',{type:'image/png'});closeAI();await setFile(f);it.fp=imgSig;AI.curFp=it.fp;saveAIHist();renderAIHist()}
+async function useItem(it){if(!it)return;if(exporting)return toast('Wait for the export to finish');if(it.fp&&it.fp===imgSig){closeAI();return toast('This image is already the background')}const f=new File([it.blob],'ai.png',{type:'image/png'});closeAI();if(!await setFile(f))return;it.fp=imgSig;AI.curFp=it.fp;saveAIHist(it);renderAIHist()}
 $('#aiUse').onclick=()=>useItem(AI.cur);
-function openAI(){aiUI();$('#ai').hidden=false;aiTab(AI.tab);aiEnsureSel();ensureBg();
+async function openAI(){remember();aiUI();$('#ai').hidden=false;aiTab(AI.tab);await loadAIHist();aiEnsureSel();ensureBg();
   $('#aiDesk').hidden=keysOn();
   fitPrompt();$('#aiPrompt').focus()}
-function closeAI(){$('#ai').hidden=true}
+function closeAI(){$('#ai').hidden=true;flushSoon();refocus()}
 $('#aiOpen').onclick=openAI;$('#aiClose').onclick=closeAI;
 $('#ai').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closeAI()}});
-const saveAIHist=()=>idb('readwrite',s=>s.put(AI.hist.map(({id,mode,prompt,model,blob,fp})=>({id,mode,prompt,model,blob,fp})),'aiHist')).catch(()=>{});
-idb('readonly',s=>s.get('aiHist')).then(h=>{if(Array.isArray(h))AI.hist=h.filter(x=>x&&x.blob);renderAIHist()}).catch(()=>{});
+// AI history in IndexedDB: the order in 'aiIds', each image in its own 'ai:<id>' record, so a change writes
+// one image, not all of them; `changed` re-writes an item whose fields changed. Loaded on the first open.
+const aiRec=({id,mode,prompt,model,blob,fp})=>({id,mode,prompt,model,blob,fp});
+// Nothing is written until the stored history has been read (aiReady), so an early save never replaces it.
+let aiStored=new Set(),aiReady=false;
+function writeAIHist(changed){
+  const ids=AI.hist.map(x=>x.id),now=new Set(ids);
+  return idb('readwrite',s=>{s.put(ids,'aiIds');
+    for(const x of AI.hist)if(!aiStored.has(x.id)||x===changed)s.put(aiRec(x),'ai:'+x.id);
+    for(const id of aiStored)if(!now.has(id))s.delete('ai:'+id);
+  }).then(()=>{aiStored=now});
+}
+const saveAIHist=changed=>loadAIHist().then(()=>aiReady&&writeAIHist(changed)).catch(()=>{});
+let aiLoad=null;
+function loadAIHist(){
+  return aiLoad||(aiLoad=(async()=>{
+    try{
+      let ids=await idb('readonly',s=>s.get('aiIds'));
+      if(!Array.isArray(ids)){
+        // the old single-array form moves to one record per image once; it is deleted only after the new form is written
+        const old=await idb('readonly',s=>s.get('aiHist'));aiReady=true;
+        if(Array.isArray(old)){AI.hist=old.filter(x=>x&&x.blob).concat(AI.hist.filter(x=>!old.some(o=>o&&o.id===x.id)));await writeAIHist();await idb('readwrite',s=>s.delete('aiHist'))}
+        else if(AI.hist.length)await writeAIHist();
+        return;
+      }
+      const got=await Promise.all(ids.map(id=>idb('readonly',s=>s.get('ai:'+id))));
+      const loaded=got.filter(x=>x&&x.blob);aiStored=new Set(loaded.map(x=>x.id));
+      AI.hist=[...AI.hist.filter(x=>!aiStored.has(x.id)),...loaded];aiReady=true;
+      // records left by an interrupted write (not in the order) are removed
+      const keys=await idb('readonly',s=>s.getAllKeys());
+      const stray=(keys||[]).filter(k=>typeof k==='string'&&k.startsWith('ai:')&&!aiStored.has(+k.slice(3)));
+      if(stray.length)await idb('readwrite',s=>stray.forEach(k=>s.delete(k)));
+      if(AI.hist.length!==loaded.length)await writeAIHist();
+    }catch(_){}
+  })());
+}
 keyFields();aiUI();keysNote();
 // settings popup
 // Settings tabs: General | Fonts | AI; the dialog reopens on the tab last used
@@ -1164,7 +1289,7 @@ $('#settings .settabs').addEventListener('keydown',e=>{
 setTab('general');
 // updates (src-tauri: update_check / update_install): checked after launch when Settings → General allows it;
 // a found version shows the green header button and "Update to x" in General; installing restarts the app
-const UPD={info:null,busy:false};
+const UPD={info:null,busy:false,installing:false};
 function updUI(msg){
   const v=UPD.info&&UPD.info.version;
   $('#updBtn').hidden=!v||UPD.busy;$('#updBtn').textContent=v?`Update to ${v}`:'';
@@ -1179,9 +1304,10 @@ async function updCheck(quiet){
   catch(e){UPD.busy=false;UPD.info=null;updUI(quiet?'':'Could not check: '+String(e).slice(0,80))}
 }
 async function updInstall(){
-  if(!UPD.info||UPD.busy)return;const v=UPD.info.version;UPD.busy=true;updUI(`Updating to ${v}…`);dtShow('busy',`Updating to ${v}…`);
+  if(!UPD.info||UPD.busy)return;
+  if(exporting||AI.busy)return toast('Wait for the export or AI request to finish, then update');const v=UPD.info.version;UPD.busy=true;UPD.installing=true;updUI(`Updating to ${v}…`);dtShow('busy',`Updating to ${v}…`);
   try{await __native.invoke('update_install')}
-  catch(e){UPD.busy=false;doneHide();updUI('Update failed: '+String(e).slice(0,80));toast('Update failed')}
+  catch(e){UPD.busy=false;UPD.installing=false;doneHide();updUI('Update failed: '+String(e).slice(0,80));toast('Update failed')}
 }
 if(window.__native)__native.listen('update-progress',e=>{const [got,total]=e.payload;if(UPD.info&&total)dtShow('busy',`Updating to ${UPD.info.version}… ${Math.round(got/total*100)}%`)});
 // sidebar sections fold: the header title is a button (no icon; it fades on hover) that hides the rest of its section; which ones are
@@ -1190,12 +1316,12 @@ const foldSecs=[...document.querySelectorAll('#side .sec>.ph:first-child')].map(
   const t=ph.firstChild,name=t.textContent.trim(),b=document.createElement('button');
   b.type='button';b.className='phb';b.append(name);t.replaceWith(b);
   const sec=ph.parentNode;sec.dataset.sec=name.toLowerCase();
-  b.onclick=()=>{const k=sec.dataset.sec,on=X.closedSecs.includes(k);X.closedSecs=on?X.closedSecs.filter(x=>x!==k):[...X.closedSecs,k];applySecs();saveSoon();if(on)fitLabels()};
+  b.onclick=()=>{const k=sec.dataset.sec,on=X.closedSecs.includes(k);X.closedSecs=on?X.closedSecs.filter(x=>x!==k):[...X.closedSecs,k];applySecs();saveSoon();fitKey='';fitLabels()};
   return {sec,b};
 });
 function applySecs(){foldSecs.forEach(({sec,b})=>{const c=X.closedSecs.includes(sec.dataset.sec);sec.classList.toggle('closed',c);b.setAttribute('aria-expanded',String(!c));b.title=c?'Show section':'Hide section'})}
 applySecs();
-new ResizeObserver(()=>fitLabels()).observe($('#side'));document.fonts.ready.then(fitLabels);
+new ResizeObserver(fitSoon).observe($('#side'));document.fonts.ready.then(fitLabels);
 $('#updCheck').onclick=()=>updCheck(false);$('#updGo').onclick=updInstall;$('#updBtn').onclick=updInstall;
 // the dev build (Social Previews Dev) never updates: no update controls, no check
 if(window.__native)__native.invoke('app_info').then(i=>{
@@ -1205,7 +1331,8 @@ if(window.__native)__native.invoke('app_info').then(i=>{
 const openSet=()=>{$('#settings').hidden=false;syncUI();setTab(setTabNow);$('#settings [data-st][aria-selected=true]').focus()};
 const closeSet=()=>{$('#settings').hidden=true;$('#setBtn').focus()};
 $('#setBtn').onclick=openSet;$('#setX').onclick=closeSet;
-$('#settings').addEventListener('click',e=>{if(e.target.id==='settings')closeSet()});
+let setDown=null;$('#settings').addEventListener('pointerdown',e=>{setDown=e.target});
+$('#settings').addEventListener('click',e=>{if(e.target.id==='settings'&&setDown===e.target)closeSet()});
 $('#settings').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closeSet()}});
 // generic dark menu at the pointer
 let menuFns=[];
@@ -1323,6 +1450,17 @@ document.addEventListener('focusout',()=>setTimeout(updateGuides,0));
 // contextual usage hint
 const HINT_DEF=$('#hud').textContent;
 const HINTS=[
+  ['#updBtn','Install the new version and restart'],
+  ['#zIn','Zoom in · +'],
+  ['#zOut','Zoom out · −'],
+  ['.phb','Click to fold or unfold this section'],
+  ['#resetG','Reset style, title, subtitle and image to the defaults'],
+  ['#resetAll','Remove the overrides of every frame'],
+  ['#pickFolder','Choose the folder exports are saved to'],
+  ['#openFolder','Open the save folder in Finder'],
+  ['#z100','Show the frame at 100% · Shift+0'],
+  ['#zSel','Fit the selected frames · Shift+2'],
+  ['#animPlay','Play or pause the animated GIF'],
   ['#imgRow.ovr .pl','Image is moved or scaled · Double-click or right-click to reset scale and position'],
   ['#imgRow .pl','Drag sideways to scale the image · Double-click a frame to position it'],
   ['#oShared .pcell.ovr span','Overridden · Double-click or right-click to restore the global value'],
@@ -1345,10 +1483,10 @@ const HINTS=[
   ['.eye','Show or hide on the canvas and in Export all'],
   ['.net','Drag to reorder rows · Click to select all frames of this network'],
   ['.fitem','Click to select · Shift+click to add to selection'],
-  ['.rsz','Drag to resize · Double-click to reset width'],
+  ['.rsz','Drag or use ←/→ to resize · Double-click to reset width'],
   ['#zVal','Zoom presets · Shift+1 fit all · Shift+2 fit selection · Shift+0 100%'],
   ['#bugBtn','Report a bug with a screenshot'],
-  ['#setBtn','Settings · theme and fonts'],
+  ['#setBtn','Settings · theme, hints, fonts, AI keys, updates'],
   ['#undoBtn','Undo · ⌘/Ctrl+Z · up to 40 steps'],
   ['#redoBtn','Redo · ⌘/Ctrl+Shift+Z'],
   ['#dlAll','Export all visible frames'],
@@ -1386,22 +1524,26 @@ $('#ctx').addEventListener('click',e=>{
 });
 $('#ctx').addEventListener('keydown',e=>{
   const items=[...$('#ctx').querySelectorAll('button:not(:disabled)')],i=items.indexOf(document.activeElement);
-  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();e.stopPropagation();items[(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus()}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();e.stopPropagation();if(items.length)items[(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus()}
   else if(e.key==='Escape'){e.stopPropagation();closeCtx()}
 });
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#ctx'))closeCtx()},true);
 vp.addEventListener('wheel',closeCtx,{passive:true});
 // block the native context menu; text fields keep it for copy/paste. Custom menus hook in here later.
 document.addEventListener('contextmenu',e=>{const t=e.target;if(t.closest&&t.closest('textarea,input[type=text],.num'))return;e.preventDefault()});
-const topDialog=()=>{for(const q of ['#ask','#bug','#settings','#ai'])if(!$(q).hidden)return $(q);return ed?$('#ed'):null};
+const topDialog=()=>{for(const q of ['#ctx','#ask','#bug','#settings','#ai'])if(!$(q).hidden)return $(q);return null};
 document.addEventListener('keydown',e=>{
   if(e.key!=='Tab')return;const d=topDialog();if(!d)return;
+  if(d.id==='ctx'){e.preventDefault();return}
   const f=[...d.querySelectorAll('button,input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])')].filter(x=>!x.disabled&&x.offsetParent!==null&&!x.closest('[inert]'));
   if(!f.length)return;const i=f.indexOf(document.activeElement);
   if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}
   else if(!e.shiftKey&&(i===-1||i===f.length-1)){e.preventDefault();f[0].focus()}
 });
-let tt;function toast(m){if($('#dtoast').classList.contains('on'))doneHide();const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400)}
+// a message never removes the export result: it shows above it (.lift) while the result is up
+// the control that opened a window gets the focus back when it closes
+const backStack=[],remember=el=>backStack.push(el||document.activeElement);function refocus(){const b=backStack.pop();if(b&&b.isConnected&&!b.closest('[inert],[hidden]'))b.focus({preventScroll:true})}
+let tt;function toast(m){const t=$('#toast');t.classList.toggle('lift',$('#dtoast').classList.contains('on'));t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400)}
 function appIcon(){
   const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
   g.fillStyle='#0d99ff';g.beginPath();g.roundRect(8,8,240,240,56);g.fill();
@@ -1412,15 +1554,20 @@ function appIcon(){
 // start
 document.querySelectorAll('.prow').forEach(r=>{const l=r.querySelector('.pl');if(l&&r.querySelector('input[type=range]'))l.classList.add('scrub')});
 const saved=loadSettings();
-layout();renderNets();applyLeft();renderFonts();initFonts();setTimeout(()=>{H.last=snap();histUI()},0);
+layout();renderNets();applyLeft();renderFonts();fontsReady=initFonts();setTimeout(()=>{H.last=snap();histUI()},0);
 applyTheme();applyHints();applySw();applyView();syncUI();
+// the frames are first drawn once, when the image and the fonts are ready (or after 2.5 s), not per step
+let bootImg;const imgReady=new Promise(r=>bootImg=r);
+const sheetReady=new Promise(r=>{const l=document.querySelector('link[data-fonts]');if(!l||l.sheet)return r();l.addEventListener('load',r);l.addEventListener('error',r)});
+const bootFonts=sheetReady.then(()=>fontsReady).then(()=>Promise.all([document.fonts.load(`${G.weight} 40px "${G.font}"`,'AaАа'),document.fonts.load(`${G.subWeight} 40px "${G.subFont}"`,'AaАа')])).catch(()=>{});
+Promise.race([Promise.all([imgReady,bootFonts]),new Promise(r=>setTimeout(r,2500))]).then(()=>{booting=false;cards.forEach(c=>dirty.add(c));flushSoon()});
 loadImage().then(blob=>{
-  if(!blob){sample();return}
+  if(!blob){sample(()=>{if(saved)cards.forEach(c=>{const s=saved.byId(c);if(s){c.z=+s.z||1;c.x=+s.x||0;c.y=+s.y||0}});bootImg()});return}
   useBlob(blob,{restore:()=>{if(saved)cards.forEach(c=>{const s=saved.byId(c);if(s){c.z=+s.z||1;c.x=+s.x||0;c.y=+s.y||0}})}}).then(ok=>{
-    if(!ok)return sample();
-    drawAll();syncUI();clearTimeout(H.t);H.last=snap();
+    if(!ok)return sample(bootImg);
+    drawAll();syncUI();clearTimeout(H.t);H.last=snap();bootImg();
   });
-});
+}).catch(()=>{sample(bootImg)});
 cards.forEach(draw);loadFont();
 if(window.claude&&claude.use){
   claude.use('downloads').then(d=>{downloads=d}).catch(()=>{});

@@ -146,7 +146,12 @@ fn open_mail(url: String) -> Result<(), String> {
     if !url.starts_with("mailto:") {
         return Err("EINVAL: only mailto links".into());
     }
-    Command::new("open").arg(url).status().map_err(err).map(|_| ())
+    let status = Command::new("open").arg(url).status().map_err(err)?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err("ENOENT: no mail app is set up".into())
+    }
 }
 
 #[tauri::command]
@@ -376,7 +381,8 @@ async fn update_check(
 /// over this app and restarts into it. Only on the person's click.
 #[tauri::command]
 async fn update_install(app: tauri::AppHandle, pending: tauri::State<'_, PendingUpdate>) -> Result<(), String> {
-    let update = pending.0.lock().map_err(err)?.take().ok_or("EINVAL: check for updates first")?;
+    // a copy: a failed download or install leaves the found update in place for another try
+    let update = pending.0.lock().map_err(err)?.clone().ok_or("EINVAL: check for updates first")?;
     let progress = app.clone();
     let mut got: u64 = 0;
     update
@@ -479,7 +485,9 @@ fn keep_page_running(w: &tauri::WebviewWindow) {
 /// send undo: to the web view and the page would never hear ⌘Z, so these two
 /// are plain items that tell the page, which decides (text field or canvas).
 fn menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
-    let name = "Social Previews";
+    // "Social Previews" or "Social Previews Dev": the product name from the config in use
+    let name = app.package_info().name.clone();
+    let name = name.as_str();
     let app_menu = Submenu::with_items(
         app,
         name,

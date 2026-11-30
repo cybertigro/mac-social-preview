@@ -6,13 +6,12 @@
 <title>Social Previews</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=Onest:wght@100..900&family=Montserrat:wght@100..900&family=Playfair+Display:wght@400..900&family=Oswald:wght@200..700&family=Unbounded:wght@200..900&family=Rubik:wght@300..900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <header class="top">
   <div class="name">
-    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="5" fill="#0d99ff"/><rect x="5" y="5" width="7" height="7" rx="1.5" fill="#fff"/><rect x="13.5" y="5" width="3.5" height="12" rx="1.5" fill="#fff" opacity=".7"/><rect x="5" y="13.5" width="7" height="3.5" rx="1.5" fill="#fff" opacity=".7"/></svg>
+    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect class="logo-bg" x="1" y="1" width="20" height="20" rx="5"/><rect x="5" y="5" width="7" height="7" rx="1.5" class="logo-fg"/><rect x="13.5" y="5" width="3.5" height="12" rx="1.5" class="logo-fg" opacity=".7"/><rect x="5" y="13.5" width="7" height="3.5" rx="1.5" class="logo-fg" opacity=".7"/></svg>
     Social Previews <small id="docName"></small>
   </div>
   <button class="tb hbtn" id="undoBtn" title="Undo (⌘/Ctrl+Z)" aria-label="Undo" disabled><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8H7"/></svg></button>
@@ -36,8 +35,9 @@
   <div class="vp" id="vp">
     <button class="fbtn" id="lt" title="Toggle networks panel" aria-label="Toggle networks panel" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11"/></svg></button>
     <div id="world"></div>
-    <div class="hud" id="hud" aria-live="polite">Drag to select · Space+drag or wheel to pan · Shift+click to multi-select · Double-click to position image · Ctrl/⌘ + wheel to zoom</div>
-    <div class="fv" id="ed" role="dialog" aria-modal="true" aria-labelledby="edName">
+    <div class="vpempty" id="vpEmpty" hidden><svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 14.2C4.4 16.9 3.5 20 3.5 20s6 11 16.5 11c3.2 0 6-1 8.3-2.5M15 9.5c1.6-.3 3.2-.5 5-.5 10.5 0 16.5 11 16.5 11s-1.3 2.3-3.5 4.9"/><path d="M5 5l30 30"/></svg><b>All frames are hidden</b><span id="vpEmptyT"></span></div>
+    <div class="hud" id="hud">Drag to select · Space+drag or wheel to pan · Shift+click to multi-select · Double-click to position image · Ctrl/⌘ + wheel to zoom</div>
+    <div class="fv" id="ed" role="dialog" aria-labelledby="edName">
       <div class="fbar">
         <b id="edName"></b><span class="v mute" id="edSize"></span><span class="v mute" id="edView"></span>
         <span class="grow"></span>
@@ -48,8 +48,8 @@
     </div>
   </div>
 
-  <div class="rsz" id="rszL" role="separator" aria-orientation="vertical" aria-label="Resize networks panel" title="Drag to resize · double-click to reset"></div>
-  <div class="rsz" id="rsz" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" title="Drag to resize · double-click to reset"></div>
+  <div class="rsz" id="rszL" role="separator" aria-orientation="vertical" aria-label="Resize networks panel" title="Drag or use ←/→ to resize · double-click to reset" tabindex="0"></div>
+  <div class="rsz" id="rsz" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" title="Drag or use ←/→ to resize · double-click to reset" tabindex="0"></div>
   <aside class="right" id="side">
     <div id="pGlobal">
       <div class="ph first">Global settings</div>
@@ -75,7 +75,7 @@
         <div class="prow wide"><span class="pl">Font</span><select data-s="g" data-k="font" aria-label="Title font"></select></div>
         <div class="prow wide"><span class="pl">Weight</span><select data-s="g" data-k="weight" aria-label="Title weight"><option value="300">Light</option><option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option><option value="800">Extrabold</option><option value="900">Black</option></select></div>
         <div class="prow"><span class="pl">Size</span><input type="range" data-s="g" data-k="size" min="0" max="1.6" step="0.05" aria-label="Title size"><input class="v num" inputmode="decimal" aria-label="Value"></div>
-        <div class="prow wide"><span class="pl">Align</span><div class="seg" data-s="g" data-k="align" aria-label="Title align"><button data-v="left" aria-label="Align left" title="Left"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 3h12M2 7h8M2 11h10"/></svg></button><button data-v="center" aria-label="Align center" title="Center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 3h12M4 7h8M3 11h10"/></svg></button><button data-v="right" aria-label="Align right" title="Right"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 3h12M6 7h8M4 11h10"/></svg></button></div></div>
+        <div class="prow wide"><span class="pl">Align</span><div class="seg" data-s="g" data-k="align" aria-label="Title align"><button data-v="left" aria-label="Align left" title="Left"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h8M2 12h10"/></svg></button><button data-v="center" aria-label="Align center" title="Center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M4 8h8M3 12h10"/></svg></button><button data-v="right" aria-label="Align right" title="Right"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M6 8h8M4 12h10"/></svg></button></div></div>
         <div class="prow typo"><span class="pl">Line height</span><input type="range" data-s="g" data-k="lh" min="0.8" max="2" step="0.05" aria-label="Title line height"><input class="v num" inputmode="decimal" aria-label="Title line height value"></div>
         <div class="prow typo"><span class="pl">Letter spacing</span><input type="range" data-s="g" data-k="ls" min="-0.1" max="0.3" step="0.005" aria-label="Title letter spacing"><input class="v num" inputmode="decimal" aria-label="Title letter spacing value"></div>
         <div class="prow wide"><span class="pl">Color</span><div class="cp"><label class="sw" title="Pick color"><input type="color" data-s="g" data-k="color" aria-label="Title color"><i></i></label><input class="hex" data-s="g" data-hk="color" maxlength="7" spellcheck="false" aria-label="Title hex"><span class="opw"><input class="op" data-s="g" data-ok="colorO" inputmode="decimal" aria-label="Title opacity"><span>%</span></span></div></div>
@@ -85,7 +85,7 @@
         <div class="prow wide"><span class="pl">Font</span><select data-s="g" data-k="subFont" aria-label="Subtitle font"></select></div>
         <div class="prow wide"><span class="pl">Weight</span><select data-s="g" data-k="subWeight" aria-label="Subtitle weight"><option value="300">Light</option><option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option><option value="800">Extrabold</option><option value="900">Black</option></select></div>
         <div class="prow"><span class="pl">Size</span><input type="range" data-s="g" data-k="subSize" min="0" max="2" step="0.05" aria-label="Subtitle size"><input class="v num" inputmode="decimal" aria-label="Value"></div>
-        <div class="prow wide"><span class="pl">Align</span><div class="seg" data-s="g" data-k="subAlign" aria-label="Subtitle align"><button data-v="left" aria-label="Align left" title="Left"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 3h12M2 7h8M2 11h10"/></svg></button><button data-v="center" aria-label="Align center" title="Center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 3h12M4 7h8M3 11h10"/></svg></button><button data-v="right" aria-label="Align right" title="Right"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 3h12M6 7h8M4 11h10"/></svg></button></div></div>
+        <div class="prow wide"><span class="pl">Align</span><div class="seg" data-s="g" data-k="subAlign" aria-label="Subtitle align"><button data-v="left" aria-label="Align left" title="Left"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h8M2 12h10"/></svg></button><button data-v="center" aria-label="Align center" title="Center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M4 8h8M3 12h10"/></svg></button><button data-v="right" aria-label="Align right" title="Right"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M6 8h8M4 12h10"/></svg></button></div></div>
         <div class="prow typo"><span class="pl">Line height</span><input type="range" data-s="g" data-k="subLh" min="0.8" max="2" step="0.05" aria-label="Subtitle line height"><input class="v num" inputmode="decimal" aria-label="Subtitle line height value"></div>
         <div class="prow typo"><span class="pl">Letter spacing</span><input type="range" data-s="g" data-k="subLs" min="-0.1" max="0.3" step="0.005" aria-label="Subtitle letter spacing"><input class="v num" inputmode="decimal" aria-label="Subtitle letter spacing value"></div>
         <div class="prow wide"><span class="pl">Color</span><div class="cp"><label class="sw" title="Pick color"><input type="color" data-s="g" data-k="subColor" aria-label="Subtitle color"><i></i></label><input class="hex" data-s="g" data-hk="subColor" maxlength="7" spellcheck="false" aria-label="Subtitle hex"><span class="opw"><input class="op" data-s="g" data-ok="subColorO" inputmode="decimal" aria-label="Subtitle opacity"><span>%</span></span></div></div>
@@ -221,8 +221,8 @@
       <div class="aidock">
         <div id="aiBusy" class="aibusy" hidden role="status"><span class="spin"></span><span id="aiBusyT">Generating…</span></div>
         <div class="aibox">
-          <div class="seg aitabs" role="tablist"><button data-ai="edit" aria-pressed="false">Edit image</button><button data-ai="gen" aria-pressed="true">Generate new image</button></div>
-          <div class="airow">
+          <div class="seg aitabs" role="tablist"><button role="tab" data-ai="edit" aria-selected="false" aria-controls="aiPanel">Edit image</button><button role="tab" data-ai="gen" aria-selected="true" aria-controls="aiPanel">Generate new image</button></div>
+          <div class="airow" id="aiPanel" role="tabpanel">
             <div id="aiSrcBox" class="aisrc" hidden><img id="aiSrcImg" alt="Image being edited"></div>
             <textarea id="aiPrompt" rows="2" placeholder="Describe the image…" aria-label="Prompt"></textarea>
           </div>
@@ -238,11 +238,11 @@
         <p class="aihint" id="aiHint">⌘/Ctrl+Enter to run · Click an image in History to edit it · Use this image replaces the background</p>
       </div>
     </div>
-    <div class="rsz" id="rszA" role="separator" aria-orientation="vertical" aria-label="Resize history" title="Drag to resize · double-click to reset"></div>
+    <div class="rsz" id="rszA" role="separator" aria-orientation="vertical" aria-label="Resize history" title="Drag or use ←/→ to resize · double-click to reset" tabindex="0"></div>
     <aside class="aiside"><div class="ph">History <small id="aiHistSize"></small></div><div id="aiHist" class="aihist"></div><p class="note" id="aiHistEmpty">Backgrounds and generations appear here, newest first. Click one to preview it.</p></aside>
   </div>
 </div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="dtoast" id="dtoast" role="status" aria-live="polite"><span class="spin" id="dtoastS" aria-hidden="true"></span><span id="dtoastT"></span><button class="dtbtn" id="dtoastBtn">Show folder</button></div>
 <div class="ov" id="ov"><div><img id="ovImg" alt="Preview"><p>Press and hold the image to save it. Tap outside to close.</p></div></div>
 

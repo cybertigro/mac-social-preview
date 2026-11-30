@@ -26,3 +26,9 @@ base64 = "0.22"
 keyring = { version = "3", features = ["apple-native"] }
 # Requests to OpenAI and Google are made here, with the key attached here
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "multipart"] }
+
+# Smaller download and update: link-time optimisation, one codegen unit, symbols stripped
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

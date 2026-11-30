@@ -9,7 +9,9 @@ V=$(node -p "require('./src-tauri/tauri.conf.json').version")
 TAG="v$V"
 NOTES="${1:-Social Previews $V}"
 [ -z "$(git status --porcelain)" ] || { echo "release: commit your changes first"; exit 1; }
+[ "$(git branch --show-current)" = main ] || { echo "release: switch to main first"; exit 1; }
 git rev-parse -q --verify "refs/tags/$TAG" >/dev/null && { echo "release: $TAG exists; bump the version in tauri.conf.json"; exit 1; }
+gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 && { echo "release: $TAG is already on GitHub"; exit 1; }
 sh scripts/build.sh release
 B=src-tauri/target/release/bundle/macos
 OUT=$(mktemp -d)
@@ -21,9 +23,10 @@ const [v,notes,sig,url,out]=process.argv.slice(1);
 require("fs").writeFileSync(out,JSON.stringify({version:v,notes,pub_date:new Date().toISOString(),
   platforms:{"darwin-aarch64":{signature:sig,url}}},null,2));
 ' "$V" "$NOTES" "$SIG" "https://github.com/$REPO/releases/download/$TAG/Social-Previews.app.tar.gz" "$OUT/latest.json"
-git tag "$TAG"
-git push origin main "$TAG"
-gh release create "$TAG" --repo "$REPO" --title "Social Previews $V" --notes "$NOTES" \
+# main goes first; the release then creates the tag on GitHub, so a failed release leaves no tag behind
+git push origin main
+gh release create "$TAG" --repo "$REPO" --target main --title "Social Previews $V" --notes "$NOTES" \
   "$OUT/Social-Previews.app.tar.gz" "$OUT/latest.json"
+git fetch -q origin tag "$TAG"
 # the installed release app is not replaced here: it updates itself from this release (Update button)
 echo "release: $TAG published"

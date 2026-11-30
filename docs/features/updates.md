@@ -47,4 +47,4 @@ The script stops when the tree is dirty or the tag exists.
 
 ## Limits
 - Apple Silicon only (`darwin-aarch64`); an Intel Mac gets no update.
-- Not notarized: a first install on another Mac needs System Settings → Privacy & Security → Open Anyway; updates after that install without it.
+- Not notarized: a first install on another Mac needs System Settings → Privacy & Security → Open Anyway (or the `curl … | tar` install in `README.md`, which sets no quarantine flag); updates after that install without it. The README install commands rely on the asset name `Social-Previews.app.tar.gz` and its `Social Previews.app` root; keep them in sync with `scripts/release.sh`.

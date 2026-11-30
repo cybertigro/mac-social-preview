@@ -82,6 +82,19 @@
   await step('export_footer_gap', () => { const f = [...document.querySelectorAll('#side .xfoot')].find((x) => x.offsetParent); const sec = f && f.previousElementSibling; if (!sec) return 'FAIL: no footer'; const side = document.querySelector('#side'), st = side.scrollTop; side.scrollTop = 1e6; const kids = [...sec.children].filter((c) => c.offsetParent); const g = Math.round(f.getBoundingClientRect().top - kids[kids.length - 1].getBoundingClientRect().bottom); side.scrollTop = st; return g <= 13 ? g + 'px' : 'FAIL: ' + g + 'px'; });
   // the label column is no wider than the widest label and no wider than 30% of the sidebar
   await step('label_column_cap', () => { const side = document.querySelector('#side'), pls = [...side.querySelectorAll('.prow:not(.full):not(.tog)>.pl')].filter((l) => l.offsetParent); const col = Math.round(pls[0].getBoundingClientRect().width), widest = Math.ceil(Math.max(...pls.map((l) => { const r = document.createRange(); r.selectNodeContents(l); return r.getBoundingClientRect().width; }))), cap = Math.round((side.clientWidth - 24) * 0.3); return col <= widest + 5 && col <= cap + 1 ? 'column ' + col + 'px (widest label ' + widest + ', 30% ' + cap + ')' : 'FAIL: column ' + col + ', widest ' + widest + ', 30% ' + cap; });
+  // the first visible frame really got drawn after start (image and text, not an empty canvas)
+  await step('frames_drawn', async () => {
+    for (let i = 0; i < 40; i++) {
+      const cv = [...document.querySelectorAll('.frame canvas')].find((c) => { const r = c.getBoundingClientRect(); return r.width > 0 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight; });
+      if (cv) { const d = cv.getContext('2d').getImageData(cv.width >> 1, cv.height >> 1, 1, 1).data; if (d[3] && !(d[0] === 34 && d[1] === 34 && d[2] === 34) && !(d[0] === 0 && d[1] === 0 && d[2] === 0)) return 'pixel ' + [...d].slice(0, 3).join(','); }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return 'FAIL: no visible frame drawn';
+  });
+  // the canvas hint line may use the canvas width less 12px a side, not half of it
+  await step('hud_width', () => { const h = document.querySelector('#hud'), vp = document.querySelector('#vp'); if (!h || h.hidden || !h.offsetParent) return 'skipped: hints hidden'; const max = parseFloat(getComputedStyle(h).maxWidth) || 0, room = vp.clientWidth - 24, w = h.getBoundingClientRect().width, r = h.getBoundingClientRect(), v = vp.getBoundingClientRect(), mid = Math.abs((r.left + r.right) / 2 - (v.left + v.right) / 2); return w > vp.clientWidth / 2 + 1 || h.scrollHeight <= h.clientHeight + 1 ? (mid <= 1 ? 'width ' + Math.round(w) + ' of ' + room : 'FAIL: off centre by ' + mid) : 'FAIL: capped at ' + Math.round(w) + 'px of ' + room; });
+  // the background cannot be replaced while an export runs
+  await step('image_locked_during_export', async () => { const t = window.__spTest; t.exporting(true); try { const ok = await t.setFile(new File([new Uint8Array(4)], 'x.png', { type: 'image/png' })); return ok === false ? 'refused' : 'FAIL: accepted'; } finally { t.exporting(false); } });
   await step('editor_rendered', () => document.querySelectorAll('.frame canvas').length);
   await step('ai_request_refuses_other_hosts', async () => { try { await invoke('ai_request', { provider: 'openai', url: 'https://example.com/x', json: {}, form: null }); return 'FAIL: accepted'; } catch (e) { return String(e); } });
   r.user_agent = navigator.userAgent;

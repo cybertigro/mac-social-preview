@@ -9,6 +9,7 @@ updated: 2026-11-30
 - [Files](#files)
 - [Build](#build)
 - [What differs from the artifact it came from](#what-differs-from-the-artifact-it-came-from)
+- [Drawing and memory](#drawing-and-memory)
 - [Known limits](#known-limits)
 
 ## Shape
@@ -48,8 +49,21 @@ Tauri 2 app. The window is a WKWebView showing the editor page from `src/`; the 
 - Save folder: no default. Until one is picked (`X.folderPicked`), the field reads "Choose a folder…" and the first export, Open folder or save to folder opens the folder picker; cancelling saves nothing ("Not saved: no folder chosen"). A folder kept from an older version is offered as the picker's start, not used silently.
 - The window background and title bar follow the page theme (`set_window_theme`); before the page reports, Rust uses the system theme with `CANVAS_LIGHT` / `CANVAS_DARK`, which must match `--canvas`.
 
+## Drawing and memory
+- A frame canvas is redrawn only when it is on screen (inside the canvas viewport, not under the frame editor or the AI window); others stay marked (`dirty`) and catch up when they come into view (`applyView`, closing a window) or when an export needs them (`blobOf`).
+- Nothing is drawn while the app starts: the first draw waits for the image, the built-in fonts' stylesheet (`link[data-fonts]` from `native.js`), stored fonts and the faces the texts use (at most 2.5 s).
+- Which frames intersect the viewport is kept by an IntersectionObserver (`seen`); an animated GIF does no work while none is in view, the AI window covers them or the window is hidden. A frame whose drawing throws does not hold back the others.
+- A photo larger than 2560 px is drawn on screen from a copy at that size (`imgPrev`, freed on reset and for an animated GIF); every export, 1x included, is drawn from the original on its own canvas.
+- Animated GIF frames are decoded at most 2560 px a side and 120 Mpx in total (`gifScale`); delays of 0–1 hundredths play as 100 ms, like browsers.
+- Slider and setting changes sync the controls once per frame (`syncSoon`); labels are measured only when the panel, its folded sections or the sidebar width change.
+- AI history: one IndexedDB record per image (`ai:<id>`, order in `aiIds`), loaded when the AI window first opens. Nothing is written before the stored history is read (`aiReady`), so a failed read never overwrites it; records not in the order are removed on load; the old single-array form is migrated once and deleted only after the new form is written.
+- Export all to a folder writes each file as soon as it is made. From the moment an export starts (folder picker and font question included) the sidebar, networks, canvas, undo and Settings are inert and drop/paste/AI cannot replace the image, so every file of one export has the same state; ↑/↓ and Esc do not change the selection; the focus comes back afterwards. An update install blocks an export (a check does not), and an export blocks an install.
+- The font question before an export asks only about fonts a visible frame draws, and counts a font as loaded only when a face of that family is loaded (`document.fonts.check` is true for an undeclared family).
+- GIF encoding: a worker that does not answer in 2 minutes fails the export and the whole pool is terminated and rebuilt next time.
+- Release builds use LTO, one codegen unit and stripped symbols (the app is about 8 MB).
+
 ## Known limits
 - macOS only (Rust uses `open`, Keychain via `keyring` apple-native).
 - `ImageDecoder` is absent in WebKit: animated GIF input decodes through omggif (the artifact's fallback path), capped at 300 frames.
-- Google Fonts and AI need the network; built-in fonts fall back to system fonts offline.
+- Google Fonts and AI need the network; built-in fonts fall back to system fonts offline (the stylesheet is added by `native.js`, so it never blocks the first paint; an export asks before using a fallback font).
 - Release builds are signed with the user's Apple Development identity (`bundle.macOS.signingIdentity`, the SHA-1 from `security find-identity -v -p codesigning`), hardened runtime on. A stable signature is what lets Keychain "Always Allow" survive rebuilds. Not notarized: other Macs still need right-click → Open; a Developer ID identity and notarization would be needed to share it.

@@ -17,6 +17,8 @@ updated: 2026-11-30
 | font list | список шрифтов | Settings → Fonts section listing built-in, Google and uploaded fonts, with adding by Google name and uploading files | `#fontList`, `renderFonts` |
 | update button | зелёная кнопка обновления | top bar button shown when a newer release is found; installs it and restarts | `#updBtn`, `updInstall` |
 | align | align, выравнивание | horizontal alignment, set separately for the title (`align`, "Title align") and the subtitle (`subAlign`, "Subtitle align"); both global ("Align" in Title style / Subtitle style) and per frame ("Title align" / "Subtitle align" next to the sizes) | `drawNow`, `shared()` in `app.js` |
+| networks panel | слои, слои в сайдбаре, левый сайдбар | the left sidebar listing networks and their frames, with drag to reorder and an eye button per network and frame to hide or show it on the canvas; toggled by `#lt` | `#left`, `#nets`, `renderNets` |
+| canvas empty state | хинт, что нет артбордов | centre-of-canvas note shown when every frame is hidden; points to the eye buttons in the networks panel (or to the panel toggle while it is closed) | `#vpEmpty`, `applyEmpty` |
 | hint line | хинты, хинты на экране снизу | the line at the bottom of the canvas that explains what the pointer is over; Settings → General → Hide hints turns it off | `#hud`, `HINTS`, `applyHints` |
 | fold a section | колапсить секции | hide a sidebar section's contents by clicking its header | `.phb`, `applySecs`, `X.closedSecs` |
 | export settings | export, export settings | the sidebar section with format, scale, quality and the save folder (global and per frame) | `#pGlobal`, `#pFrame` sections in `index.html` |
