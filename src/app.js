@@ -200,7 +200,7 @@ function syncNets(){
   $('#nets').querySelectorAll('.fitem').forEach(b=>{const c=cards[+b.dataset.fi];b.classList.toggle('sel',sels.includes(c));b.querySelector('i').hidden=!Object.keys(c.ov).length});
   $('#nets').querySelectorAll('.netg').forEach(g=>{const fs=cards.filter(c=>c.net===g.dataset.net);g.classList.toggle('hid',fs.every(c=>c.hidden));g.querySelector('.net').classList.toggle('sel',fs.length>1&&fs.every(c=>sels.includes(c)))});
 }
-function applyLeft(){document.body.classList.toggle('lc',!X.left);$('#lt').setAttribute('aria-pressed',String(!!X.left));applyEmpty()}
+function applyLeft(){menuSync();document.body.classList.toggle('lc',!X.left);$('#lt').setAttribute('aria-pressed',String(!!X.left));applyEmpty()}
 // canvas empty state: when every frame is hidden, point to the eye buttons in the Networks panel (and to the panel toggle while it is closed)
 function applyEmpty(){const none=!cards.some(c=>!c.hidden);$('#vpEmpty').hidden=!none;if(none)$('#vpEmptyT').textContent=X.left?'Show them with the eye buttons in the Networks panel on the left.':'Open the Networks panel with the button at the top left, then show frames with the eye buttons.'}
 $('#lt').onclick=()=>{X.left=!X.left;applyLeft();saveSoon()};
@@ -271,7 +271,7 @@ function fitLabels(){
     if(v)l.setAttribute('title',v);else l.removeAttribute('title');
   });
 }
-function syncUI(){
+function syncUI(){menuSync();
   document.querySelectorAll('[data-k]').forEach(el=>{
     const s=el.dataset.s,k=el.dataset.k;
     const v=s==='g'?G[k]:s==='o'?(sel?eff(sel,k):G[k]):s==='e'?(sel?exOf(sel,k):X[k]):X[k];
@@ -397,8 +397,8 @@ function applySw(){X.sw=Math.max(320,Math.min(600,Math.round(+X.sw||320)));X.lw=
 // theme: own choice wins; "auto" follows the host's data-theme, then the system
 const mq=matchMedia('(prefers-color-scheme: dark)');
 // the hint line at the bottom of the canvas (.hud) can be turned off in Settings → General
-function applyHints(){$('#hud').hidden=!!X.hideHints}
-function applyTheme(){
+function applyHints(){menuSync();$('#hud').hidden=!!X.hideHints}
+function applyTheme(){menuSync();
   const r=document.documentElement,host=r.getAttribute('data-theme');
   const t=X.theme!=='auto'?X.theme:(host==='dark'||host==='light'?host:(mq.matches?'dark':'light'));
   r.style.colorScheme=t;r.toggleAttribute('data-dark',t==='dark');
@@ -537,13 +537,13 @@ function fitEd(){if(!ed)return;const st=$('#edStage'),r=st.getBoundingClientRect
   edOuter.style.width=ed.w*k+'px';edOuter.style.height=ed.h*k+'px';edHost.style.width=ed.w+'px';edHost.style.height=ed.h+'px';edHost.style.transform=`scale(${k})`;edHost.style.setProperty('--z',k);
   $('#edView').textContent='· '+Math.round(k*100)+'%';updEdBg()}
 new ResizeObserver(fitEd).observe($('#edStage'));
-function openEd(c){
+function openEd(c){menuSync();
   if(ed)closeEd();remember();
   select(c);ed=c;edHost.appendChild(c.cv);$('#edStage').appendChild(edOuter);
   $('#edName').textContent=c.name;$('#edSize').textContent=`${c.w}×${c.h}`;
   $('#ed').classList.add('on');['#z100','#zSel'].forEach(q=>$(q).hidden=true);fitEd();$('#edClose').focus();
 }
-function closeEd(){if(!ed)return;edHost.querySelectorAll('.pg,.gg').forEach(e=>e.remove());clearTimeout(bgT);edBg.classList.remove('show');$('#ed').classList.remove('act');ed.el.appendChild(ed.cv);edOuter.remove();ed=null;$('#ed').classList.remove('on');['#z100','#zSel'].forEach(q=>$(q).hidden=false);flushSoon();refocus()}
+function closeEd(){menuSync();if(!ed)return;edHost.querySelectorAll('.pg,.gg').forEach(e=>e.remove());clearTimeout(bgT);edBg.classList.remove('show');$('#ed').classList.remove('act');ed.el.appendChild(ed.cv);edOuter.remove();ed=null;$('#ed').classList.remove('on');['#z100','#zSel'].forEach(q=>$(q).hidden=false);flushSoon();refocus()}
 {
   const st=$('#edStage');let p=null;
   let bg=false;
@@ -588,7 +588,7 @@ const H={undo:[],redo:[],last:null,t:0,busy:false};
 const snap=()=>JSON.stringify({img:imgSig,G,order:X.order,cards:cards.map(c=>({z:c.z,x:c.x,y:c.y,ov:c.ov,exp:c.exp,hidden:!!c.hidden}))});
 function histCommit(){clearTimeout(H.t);if(H.busy)return;const cur=snap();if(H.last===null){H.last=cur;return}if(cur===H.last)return;H.undo.push(H.last);if(H.undo.length>40)H.undo.shift();H.redo=[];H.last=cur;histUI()}
 function histSoon(){if(H.busy)return;clearTimeout(H.t);H.t=setTimeout(histCommit,450)}
-function histUI(){$('#undoBtn').disabled=!H.undo.length;$('#redoBtn').disabled=!H.redo.length}
+function histUI(){menuSync();$('#undoBtn').disabled=!H.undo.length;$('#redoBtn').disabled=!H.redo.length}
 function restore(str){
   const o=JSON.parse(str);H.busy=true;
   Object.keys(G).forEach(k=>delete G[k]);Object.assign(G,DEF,o.G);X.order=o.order;
@@ -606,8 +606,7 @@ function restore(str){
 function undo(){if(exporting)return;fcClose();histCommit();if(!H.undo.length)return;H.redo.push(H.last);restore(H.undo.pop());toast('Undo')}
 function redo(){if(exporting)return;fcClose();histCommit();if(!H.redo.length)return;H.undo.push(H.last);restore(H.redo.pop());toast('Redo')}
 $('#undoBtn').onclick=undo;$('#redoBtn').onclick=redo;
-// ⌘Z / ⇧⌘Z arrive from the app menu: in a text field they edit the text, elsewhere the canvas history
-if(window.__native)__native.listen('menu',e=>{const id=e.payload;if(id==='settings'){if(!SETWIN)openSet();return}if(editingText())document.execCommand(id);else if(SETWIN)return;else if(id==='undo')undo();else redo()});
+// the app menu's events: see menuRun (after the Settings code)
 // one rule for both paths: ⌘Z edits text in a text, password or search field and a textarea
 // a font combo is a picker, not text: ⌘Z there undoes the editor (its search text is not worth an undo)
 function editingText(){const a=document.activeElement;return !!a&&!a.classList.contains('fcin')&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&['text','password','search'].includes(a.type)))}
@@ -826,7 +825,7 @@ async function dlCard(c){
 // one export at a time: GIF and MP4 encoders share the animation frame state
 let exporting=false;
 // for src/selftest.js only: the editor's state is block-scoped, these two reach it
-window.__spTest=Object.freeze({setFile:f=>setFile(f),exporting:v=>{exporting=v},settings:()=>SP_SET,levels:()=>levelsCheck()});
+window.__spTest=Object.freeze({setFile:f=>setFile(f),exporting:v=>{exporting=v},settings:()=>SP_SET,levels:()=>levelsCheck(),menu:{state:()=>menuState(),ids:()=>Object.keys(MENU_ACT),run:id=>menuRun(id),imgType:b=>imgType(b)}});
 // self-test of the text style levels (Defaults > Global > Overrides); puts G, X and the frames' overrides back as they were
 function levelsCheck(){
   const g0=JSON.stringify(G),x0=JSON.stringify(X),o0=JSON.stringify(cards.map(c=>c.ov)),fail=[],c=cards[0];
@@ -847,7 +846,7 @@ function levelsCheck(){
 // while an export runs nothing that changes the frames can be touched: the sidebar, networks, canvas, undo
 // and Settings are inert, so every file of one export has the same image, texts and style
 const LOCK=['#side','#left','#vp','#undoBtn','#redoBtn','#setBtn'];
-function exportLock(on){LOCK.forEach(q=>{const e=$(q);if(e)e.inert=on});document.body.classList.toggle('exporting',on)}
+function exportLock(on){menuSync();LOCK.forEach(q=>{const e=$(q);if(e)e.inert=on});document.body.classList.toggle('exporting',on)}
 async function exportJob(fn){
   if(exporting)return toast('An export is already running');
   if(UPD.installing)return toast('An update is installing');
@@ -1256,7 +1255,7 @@ const AI={tab:'gen',hist:[],cur:null,src:null,busy:false};
 const keysOn=()=>!!desk;
 const hasKeys=()=>keysOn()&&!!(KEYS.openai||KEYS.google);
 function keyFields(){const on=keysOn();['#keyOpenai','#keyGoogle'].forEach(q=>{$(q).disabled=!on})}
-function aiUI(){
+function aiUI(){menuSync();
   $('#aiOpenRow').hidden=!hasKeys();
   const avail=AIM.filter(m=>KEYS[m.p]);const cur=avail.some(m=>m.id===X.aiModel)?X.aiModel:$('#aiModel').value;
   $('#aiModel').innerHTML=avail.map(m=>`<option value="${m.id}">${m.label}</option>`).join('');
@@ -1451,7 +1450,7 @@ setTab('general');
 // updates (src-tauri: update_check / update_install): checked after launch when Settings → General allows it;
 // a found version shows the green header button and "Update to x" in General; installing restarts the app
 const UPD={info:null,busy:false,installing:false,checking:false};
-function updUI(msg){
+function updUI(msg){menuSync();
   const v=UPD.info&&UPD.info.version;
   $('#updBtn').hidden=!v||UPD.busy;$('#updBtn').textContent=v?`Update to ${v}`:'';
   // a found update takes the place of Check for updates, as a green Update to x
@@ -1462,7 +1461,10 @@ function updUI(msg){
 }
 // the editor side of the Settings window: apply what it changed, then save
 if(window.__native&&!SETWIN)__native.listen('settings',e=>fromSettings(e.payload||{}));
-if(SETWIN)__native.listen('editor',e=>{const p=e.payload||{};UPD.info=p.upd||null;UPD.busy=UPD.checking||!!p.busy;updUI(UPD.info?`Version ${UPD.info.version} is available`:undefined)});
+if(SETWIN)__native.listen('editor',e=>{const p=e.payload||{};
+  // Theme or Show Hints changed from the app menu
+  if(p.x){Object.assign(X,p.x);applyTheme();applyHints();syncUI();return}
+  UPD.info=p.upd||null;UPD.busy=UPD.checking||!!p.busy;updUI(UPD.info?`Version ${UPD.info.version} is available`:undefined)});
 // self-test: what the Settings window reported, and each Hide hints value it sent
 const SP_SET={probe:null,hints:[],on:false};
 if(window.__native&&!SETWIN)__native.invoke('selftest_target').then(t=>{SP_SET.on=!!t}).catch(()=>{});
@@ -1512,6 +1514,7 @@ new ResizeObserver(fitSoon).observe($('#side'));document.fonts.ready.then(fitLab
 $('#updCheck').onclick=()=>updCheck(false);$('#updGo').onclick=updInstall;$('#updBtn').onclick=updInstall;
 // the dev build (Social Previews Dev) never updates: no update controls, no check
 if(window.__native)__native.invoke('app_info').then(i=>{
+  APP_CH=i.channel;menuSync();
   $('#appVersion').textContent=i.version;$('#appBuild').textContent=i.channel==='dev'?i.build+' · dev':i.build;
   if(i.channel==='dev'){$('#updRows').hidden=true;$('#updCheck').hidden=true;$('#devNote').hidden=false}else if(X.autoUpdate&&!SETWIN)setTimeout(()=>updCheck(true),3000);
 }).catch(()=>{});
@@ -1523,6 +1526,75 @@ $('#setBtn').onclick=openSet;$('#setX').onclick=closeSet;
 let setDown=null;$('#settings').addEventListener('pointerdown',e=>{setDown=e.target});
 $('#settings').addEventListener('click',e=>{if(e.target.id==='settings'&&setDown===e.target)closeSet()});
 $('#settings').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closeSet()}});
+// App menu (src-tauri menu(), docs/features/app-menu.md). Rust sends each item's id as a `menu` event;
+// MENU_ACT runs it, menuState() says which items make sense now, and menuSync() sends that to Rust
+// (menu_state) once per frame when it changed. Every editor action has an item; a new one gets one too.
+var APP_CH='',menuRaf=0,menuLast='';
+function menuSync(){if(!window.__native||SETWIN||menuRaf)return;menuRaf=requestAnimationFrame(()=>{menuRaf=0;
+  const st=menuState(),j=JSON.stringify(st);if(j===menuLast)return;menuLast=j;__native.invoke('menu_state',{state:st}).catch(()=>{})})}
+const ovOf=c=>Object.keys(c.ov).length||Object.keys(c.exp).length;
+// the picked file's type from its first bytes (setFile takes images only)
+function imgType(b){const t=(o,str)=>[...str].every((ch,i)=>b[o+i]===ch.charCodeAt(0));
+  if(b[0]===0x89&&t(1,'PNG'))return 'image/png';if(b[0]===0xff&&b[1]===0xd8)return 'image/jpeg';if(t(0,'GIF8'))return 'image/gif';
+  if(t(0,'RIFF')&&t(8,'WEBP'))return 'image/webp';if(t(0,'BM'))return 'image/bmp';if(t(0,'II*')||t(0,'MM'))return 'image/tiff';
+  if(t(4,'ftyp'))return t(8,'avif')||t(8,'avis')?'image/avif':'image/heic';return ''}
+async function openImage(){if(!window.__native)return file.click();
+  try{const b=new Uint8Array(await __native.invoke('pick_image'));if(!b.length)return;const ty=imgType(b);if(await setFile(new File([b],'image.'+(ty.split('/')[1]||'bin'),{type:ty}))!==false)toast('Image replaced')}
+  catch(e){toast('Could not open the file')}}
+async function menuUpdate(){if(UPD.info)return updInstall();await updCheck(false);toast($('#updNote').textContent||'Checked for updates')}
+function setFromMenu(k,v){set('x',k,v);if(window.__native)__TAURI__.event.emitTo('settings','editor',{x:{theme:X.theme,hideHints:X.hideHints}}).catch(()=>{})}
+const vpMid=f=>{const r=vp.getBoundingClientRect();f(r.width/2,r.height/2)};
+const MENU_ACT={
+  settings:()=>openSet(),
+  update:menuUpdate,
+  'open-image':openImage,
+  ai:()=>openAI(),
+  export:exportSel,
+  'export-all':dlAll,
+  'copy-frame':()=>copyFrame(sel),
+  'pick-folder':()=>pickFolder(),
+  'open-folder':()=>$('#openFolder').click(),
+  'position-image':()=>openEd(sel),
+  'reset-frame':()=>{sels.forEach(x=>{x.ov={};x.exp={};draw(x)});syncUI();saveSoon();toast(sels.length>1?'Overrides cleared on selected frames':'Overrides cleared')},
+  'reset-all':()=>$('#resetAll').click(),
+  'reset-defaults':()=>$('#resetG').click(),
+  nets:()=>$('#lt').click(),
+  hints:()=>setFromMenu('hideHints',!X.hideHints),
+  'theme-auto':()=>setFromMenu('theme','auto'),'theme-light':()=>setFromMenu('theme','light'),'theme-dark':()=>setFromMenu('theme','dark'),
+  'zoom-in':()=>vpMid((x,y)=>zoomAt(V.z*1.25,x,y)),
+  'zoom-out':()=>vpMid((x,y)=>zoomAt(V.z/1.25,x,y)),
+  'zoom-100':()=>{if(sels.length)zoomToSel(1);else zCenter(1)},
+  'zoom-fit':()=>{V.touched=true;fitAll()},
+  'zoom-sel':()=>zoomToSel(),
+  bug:()=>$('#bugBtn').click(),
+};
+function menuState(){
+  const busy=exporting||modalOpen()||UPD.installing,free=!busy&&!ed,n=sels.length,vis=cards.some(c=>!c.hidden),o=(on,more)=>({on:!!on,...more});
+  const v=UPD.info&&UPD.info.version;
+  return {
+    update:o(APP_CH==='release'&&!UPD.busy&&!busy,{text:v?`Update to ${v}…`:'Check for Updates…'}),
+    settings:o(!exporting),
+    'open-image':o(!busy),ai:o(!busy&&hasKeys()),
+    export:o(!busy&&n>0,{text:n>1?`Export ${n} Frames`:'Export Frame'}),'export-all':o(!busy&&vis),'copy-frame':o(!busy&&n===1),
+    'pick-folder':o(!busy&&!!desk),'open-folder':o(!busy&&!!desk),
+    'position-image':o(free&&n===1),'reset-frame':o(!busy&&sels.some(ovOf)),'reset-all':o(!busy&&cards.some(ovOf)),'reset-defaults':o(!busy),
+    nets:o(!busy,{check:!!X.left}),hints:o(!modalOpen(),{check:!X.hideHints}),
+    'theme-auto':o(true,{check:X.theme==='auto'}),'theme-light':o(true,{check:X.theme==='light'}),'theme-dark':o(true,{check:X.theme==='dark'}),
+    'zoom-in':o(free),'zoom-out':o(free),'zoom-100':o(free),'zoom-fit':o(free&&vis),'zoom-sel':o(free&&n>0),
+    bug:o(!busy),
+  };
+}
+// undo / redo: in a text field they edit the text, elsewhere the canvas history; any other item runs only
+// while menuState() allows it, so a click on an item that went stale does nothing (a ticked item gets its tick back)
+function menuRun(id){
+  if(id==='undo'||id==='redo'){if(editingText())document.execCommand(id);else if(!SETWIN){if(id==='undo')undo();else redo()}return}
+  if(SETWIN)return;const s=menuState()[id],f=MENU_ACT[id];
+  if(!f||!s||!s.on){menuLast='';menuSync();return}
+  fcClose();closeCtx();f();menuLast='';menuSync();
+}
+if(window.__native)__native.listen('menu',e=>menuRun(e.payload));
+// dialogs open and close outside syncUI: their `hidden` changes the menu too
+['#ai','#settings','#bug','#ask'].forEach(q=>new MutationObserver(menuSync).observe($(q),{attributes:true,attributeFilter:['hidden']}));
 // generic dark menu at the pointer
 let menuFns=[];
 function openMenu(e,items){

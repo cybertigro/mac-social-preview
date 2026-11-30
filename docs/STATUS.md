@@ -8,6 +8,7 @@ updated: 2026-12-01
 - Nothing running.
 
 ## Stopped at
+- App menu (not released): File, Edit, View, Help menus with every editor action, items enabled and ticked by the page, ⌘ shortcuts ([app-menu](features/app-menu.md), [decision 0009](decisions/0009-app-menu-with-every-action.md)); the rule is in `CLAUDE.md`. Self-test `app_menu` and Rust tests pass, the dev app is installed and starts; the menu itself was not opened by hand (checklist in [testing.md](testing.md)).
 - Restore cursor (released in 0.1.12): every blue (overridden) label shows the `pointer` cursor; blue padding letters keep `ew-resize`. Checked computed cursors in a browser.
 - Font combo (released in 0.1.12): every font picker is a search field with a filtered list; checked in a browser (light/dark, desktop/mobile) and by the self-test (`font_combo`); not tried by hand in the app or the Settings window.
 - System fonts (released in 0.1.12): fonts installed on the Mac are in the font pickers under System, drawn by name ([decision 0008](decisions/0008-system-fonts-by-name.md)). Rust test and self-test pass (276 families); the picker, the Font list row and an export with a system font were not seen by hand.

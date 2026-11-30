@@ -114,6 +114,15 @@
   // the background cannot be replaced while an export runs
   await step('image_locked_during_export', async () => { const t = window.__spTest; t.exporting(true); try { const ok = await t.setFile(new File([new Uint8Array(4)], 'x.png', { type: 'image/png' })); return ok === false ? 'refused' : 'FAIL: accepted'; } finally { t.exporting(false); } });
   // text style levels: Defaults > Global > Overrides
+  // the app menu: every reported item has an action, Rust takes the state, a tick item runs and flips
+  await step('app_menu', async () => {
+    const m = window.__spTest.menu, st = m.state(), ids = m.ids(), miss = Object.keys(st).filter((k) => !ids.includes(k));
+    if (miss.length) return 'FAIL: no action for ' + miss.join(', ');
+    await invoke('menu_state', { state: st });
+    const was = st.nets.check; m.run('nets'); const flipped = m.state().nets.check; m.run('nets');
+    const png = m.imgType(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10]));
+    return flipped === !was && m.state().nets.check === was && png === 'image/png' ? Object.keys(st).length + ' items' : 'FAIL: nets ' + was + '→' + flipped + ', png ' + png;
+  });
   await step('text_style_levels', () => window.__spTest.levels());
   // Settings opens as its own window, sized to its panel; a change made there reaches the editor and is applied
   await step('settings_window', async () => {

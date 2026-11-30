@@ -1,6 +1,6 @@
 ---
 created: 2026-11-29
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 # Architecture
 
@@ -45,7 +45,7 @@ Tauri 2 app. The window is a WKWebView showing the editor page from `src/`; the 
 - Window size and place: `tauri-plugin-window-state` (visibility not restored), not the artifact's own polling code.
 - Settings window: `open_settings` (gear button, app menu Settings… ⌘,) creates window `settings` with `index.html?settings`: above the editor window through its window level: floating while the app is active, normal when another app is in front, so it is never covered by the editor and never floats over other apps (`sync_settings_level`, 50 ms after a focus change of either window; not a child window, which macOS drags in jerks; reordering after the editor came forward made it blink), 560 pt wide, not resizable, minimize and zoom buttons hidden (`only_close_button`, NSWindow `standardWindowButton:` 1 and 2), not in window-state (denylist), shown transparent like the editor. Its page fills the window with the Settings panel (`.setwin` CSS), sizes the window to the panel's height (`fit_window`, centred on the editor the first time, corrected once for the title bar, refit when the font list grows), then calls `window_ready`. No focus until Tab; it takes window focus on reveal only if the app is still in front. Kept inside the editor screen's work area on every fit (`clamp_into`). Esc and ⌘W close it (`close_window`); it closes with the editor window (`Destroyed`). A copy to the clipboard takes the export lock (`exporting`, `exportLock`). Changes go to the editor window, which applies and saves them ([decision 0007](../decisions/0007-settings-window.md)). In a self-test it opens under every window, unfocused and click-through. Undo/Redo from the menu go to the focused window.
 - Launch: the window is shown fully transparent (NSWindow `alphaValue` 0, `set_alpha`), so the page runs while the restored size, zoom (maximized windows animate) and the page theme settle unseen; the page calls `window_ready` two frames after its first `applyTheme`/`syncUI`, and Rust sets alpha 1 and focuses (`reveal_window`, once). While transparent, clicks pass through (`set_ignore_cursor_events`). Fallback: revealed after 3 s. A self-test window is never made transparent and never focused.
-- ⌘Z / ⇧⌘Z: the app menu's Undo / Redo items emit a `menu` event; the page edits text in a text field, else undoes the canvas. Predefined Undo/Redo items are not used because they would swallow the keys.
+- App menu: every editor action ([app-menu.md](app-menu.md)). ⌘Z / ⇧⌘Z: the Undo / Redo items emit a `menu` event; the page edits text in a text field, else undoes the canvas. Predefined Undo/Redo items are not used because they would swallow the keys.
 - Browser downloads (`claude.use('downloads')`) write to `~/Downloads` under a free name.
 - Wording that pointed at Claude or the browser is changed.
 - Save folder: no default. Until one is picked (`X.folderPicked`), the field reads "Choose a folder…" and the first export, Open folder or save to folder opens the folder picker; cancelling saves nothing ("Not saved: no folder chosen"). A folder kept from an older version is offered as the picker's start, not used silently.

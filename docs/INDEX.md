@@ -1,6 +1,6 @@
 ---
 created: 2026-11-29
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 # Docs index
 
@@ -15,6 +15,7 @@ Last full review: 2026-11-29 (initial).
 - [features/architecture.md](features/architecture.md) — Tauri shell, files, build, what differs from the artifact, limits
 - [features/updates.md](features/updates.md) — self-update from GitHub Releases, publishing a release, keys
 - [features/text-style-levels.md](features/text-style-levels.md) — Defaults > Global > Overrides for title and subtitle text style
+- [features/app-menu.md](features/app-menu.md) — the macOS menu bar: every editor action, states, how to add an item
 - [features/native-bridge.md](features/native-bridge.md) — page ↔ Rust commands, Keychain keys, AI requests, menu events
 
 ## Decisions
@@ -25,6 +26,7 @@ Last full review: 2026-11-29 (initial).
 - [0005](decisions/0005-updates-from-github-releases.md) — self-update from public GitHub Releases
 - [0007](decisions/0007-settings-window.md) — Settings is its own window; the editor window owns and saves the state
 - [0008](decisions/0008-system-fonts-by-name.md) — system fonts are drawn by family name; Rust lists only names
+- [0009](decisions/0009-app-menu-with-every-action.md) — the app menu carries every editor action; ⌘ accelerators only; state from the page
 - [0006](decisions/0006-global-style-follows-defaults.md) — global text style follows the Settings defaults through an explicit list of changed keys
 
 ## Marketing

@@ -1,6 +1,6 @@
 ---
 created: 2026-11-29
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 # Native bridge
 
@@ -37,6 +37,8 @@ All in `src-tauri/src/lib.rs`.
 | `key_status` | — | `{openai:bool, google:bool}` from the items' attributes (`security find-generic-password` without `-w`), so no Keychain password prompt; the secret is read only by `ai_request` |
 | `key_set` | `provider`, `value` | saves to Keychain; empty removes; validates the key shape |
 | `ai_request` | `provider`, `url`, `json?`, `form?` | POST with the provider's key; see below |
+| `menu_state` | `state` | enables, ticks and renames app menu items ([app-menu](app-menu.md)) |
+| `pick_image` | — | system file dialog for images; returns the file's raw bytes, empty when cancelled |
 | `open_settings` | — | opens the Settings window (or brings it forward); see [architecture](architecture.md) |
 | `fit_window` | `width`, `height`, `center` | Settings window only: inner size in points; `center` places it on the editor window |
 | `close_window` | — | closes the calling window; refused for the editor window |
@@ -62,4 +64,8 @@ All in `src-tauri/src/lib.rs`.
 - Models, prices and request shapes live in `app.js` (`AIM`, `SHAPE`, `aiRun`).
 
 ## Menu events
-App menu: Social Previews (About, Services, Hide…, Quit), Edit (Undo ⌘Z, Redo ⇧⌘Z, Cut, Copy, Paste, Select All), Window (Minimize, Zoom, Full Screen, Close). Undo and Redo are custom items: Rust emits `menu` with `undo` / `redo`; `app.js` runs `document.execCommand` when `editingText()` (a textarea or a text, password or search input has focus), else the canvas `undo()` / `redo()`. The page's own ⌘Z keydown handler uses the same `editingText()`.
+The full menu, its items and states: [app-menu.md](app-menu.md). Bridge parts:
+- event `menu` (Rust → page) carries the item id; Undo/Redo go to the focused window, every other editor action to `main`.
+- `menu_state` (page → Rust) `{state: {id: {on?, check?, text?}}}`: enables, ticks and renames items; unknown ids are ignored.
+- `pick_image` → raw bytes of the picked image (empty when cancelled): Replace Image… from the menu.
+- Undo/Redo: `app.js` runs `document.execCommand` when `editingText()` (a textarea or a text, password or search input has focus), else the canvas `undo()` / `redo()`. The page's own ⌘Z keydown handler uses the same `editingText()`.

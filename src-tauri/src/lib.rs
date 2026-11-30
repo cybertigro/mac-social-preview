@@ -7,7 +7,8 @@ use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+use std::collections::HashMap;
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{Emitter, Manager};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_window_state::StateFlags;
@@ -890,29 +891,78 @@ fn keep_page_running(w: &tauri::WebviewWindow) {
 
 // ---------- app ----------
 
-/// The standard macOS menus, except Undo and Redo: the predefined items would
-/// send undo: to the web view and the page would never hear ⌘Z, so these two
-/// are plain items that tell the page, which decides (text field or canvas).
+/// The project page; Help opens it and its releases.
+const REPO_URL: &str = "https://github.com/cybertigro/mac-social-preview";
+
+/// The menu items the page switches on and off, ticks and renames (`menu_state`), by id.
+struct MenuItems {
+    plain: HashMap<String, MenuItem<tauri::Wry>>,
+    check: HashMap<String, CheckMenuItem<tauri::Wry>>,
+}
+
+/// Items Rust handles itself; every other custom id is an editor action sent to the page as a `menu` event.
+fn menu_native(id: &str) -> bool {
+    matches!(id, "github" | "releases")
+}
+
+/// The app menu: every editor action has an item here (docs/features/app-menu.md).
+/// Undo and Redo are plain items, not the predefined ones: those would send undo: to the
+/// web view and the page would never hear ⌘Z, so these tell the page, which decides
+/// (text field or canvas). Accelerators always carry ⌘: a bare key (Shift+0, +) would
+/// fire while typing in a text field, since the menu sees keys before the page.
 fn menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     // "Social Previews" or "Social Previews Dev": the product name from the config in use
     let name = app.package_info().name.clone();
     let name = name.as_str();
+    let mut plain = HashMap::new();
+    let mut check = HashMap::new();
+    let mut item = |id: &str, text: &str, acc: Option<&str>| -> tauri::Result<MenuItem<tauri::Wry>> {
+        let i = MenuItem::with_id(app, id, text, true, acc)?;
+        plain.insert(id.to_string(), i.clone());
+        Ok(i)
+    };
+    let mut tick = |id: &str, text: &str, acc: Option<&str>| -> tauri::Result<CheckMenuItem<tauri::Wry>> {
+        let i = CheckMenuItem::with_id(app, id, text, true, false, acc)?;
+        check.insert(id.to_string(), i.clone());
+        Ok(i)
+    };
+    let sep = || PredefinedMenuItem::separator(app);
+
     let app_menu = Submenu::with_items(
         app,
         name,
         true,
         &[
             &PredefinedMenuItem::about(app, Some(&format!("About {name}")), None)?,
-            &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "settings", "Settings…", true, Some("CmdOrCtrl+,"))?,
-            &PredefinedMenuItem::separator(app)?,
+            &item("update", "Check for Updates…", None)?,
+            &sep()?,
+            &item("settings", "Settings…", Some("CmdOrCtrl+,"))?,
+            &sep()?,
             &PredefinedMenuItem::services(app, None)?,
-            &PredefinedMenuItem::separator(app)?,
+            &sep()?,
             &PredefinedMenuItem::hide(app, None)?,
             &PredefinedMenuItem::hide_others(app, None)?,
             &PredefinedMenuItem::show_all(app, None)?,
-            &PredefinedMenuItem::separator(app)?,
+            &sep()?,
             &PredefinedMenuItem::quit(app, None)?,
+        ],
+    )?;
+    let file = Submenu::with_items(
+        app,
+        "File",
+        true,
+        &[
+            &item("open-image", "Replace Image…", Some("CmdOrCtrl+O"))?,
+            &item("ai", "Edit Image with AI…", None)?,
+            &sep()?,
+            &item("export", "Export Frame", Some("CmdOrCtrl+E"))?,
+            &item("export-all", "Save All to Folder", Some("CmdOrCtrl+Shift+E"))?,
+            &item("copy-frame", "Copy Frame to Clipboard", Some("CmdOrCtrl+Shift+C"))?,
+            &sep()?,
+            &item("pick-folder", "Choose Save Folder…", None)?,
+            &item("open-folder", "Open Save Folder", None)?,
+            &sep()?,
+            &PredefinedMenuItem::close_window(app, None)?,
         ],
     )?;
     let edit = Submenu::with_items(
@@ -920,28 +970,115 @@ fn menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         "Edit",
         true,
         &[
-            &MenuItem::with_id(app, "undo", "Undo", true, Some("CmdOrCtrl+Z"))?,
-            &MenuItem::with_id(app, "redo", "Redo", true, Some("CmdOrCtrl+Shift+Z"))?,
-            &PredefinedMenuItem::separator(app)?,
+            &item("undo", "Undo", Some("CmdOrCtrl+Z"))?,
+            &item("redo", "Redo", Some("CmdOrCtrl+Shift+Z"))?,
+            &sep()?,
             &PredefinedMenuItem::cut(app, None)?,
             &PredefinedMenuItem::copy(app, None)?,
             &PredefinedMenuItem::paste(app, None)?,
             &PredefinedMenuItem::select_all(app, None)?,
+            &sep()?,
+            &item("position-image", "Position Image…", None)?,
+            &item("reset-frame", "Reset Frame Overrides", None)?,
+            &item("reset-all", "Reset All Overrides…", None)?,
+            &item("reset-defaults", "Reset to Defaults…", None)?,
+        ],
+    )?;
+    let theme = Submenu::with_items(
+        app,
+        "Theme",
+        true,
+        &[
+            &tick("theme-auto", "Match System", None)?,
+            &tick("theme-light", "Light", None)?,
+            &tick("theme-dark", "Dark", None)?,
+        ],
+    )?;
+    let view = Submenu::with_items(
+        app,
+        "View",
+        true,
+        &[
+            &tick("nets", "Show Networks Panel", Some("CmdOrCtrl+\\"))?,
+            &tick("hints", "Show Hints", None)?,
+            &theme,
+            &sep()?,
+            &item("zoom-in", "Zoom In", Some("CmdOrCtrl+="))?,
+            &item("zoom-out", "Zoom Out", Some("CmdOrCtrl+-"))?,
+            &item("zoom-100", "Actual Size", Some("CmdOrCtrl+0"))?,
+            &item("zoom-fit", "Zoom to Fit", Some("CmdOrCtrl+1"))?,
+            &item("zoom-sel", "Zoom to Selection", Some("CmdOrCtrl+2"))?,
+            &sep()?,
+            &PredefinedMenuItem::fullscreen(app, None)?,
         ],
     )?;
     let window = Submenu::with_items(
         app,
         "Window",
         true,
+        &[&PredefinedMenuItem::minimize(app, None)?, &PredefinedMenuItem::maximize(app, None)?],
+    )?;
+    let help = Submenu::with_items(
+        app,
+        "Help",
+        true,
         &[
-            &PredefinedMenuItem::minimize(app, None)?,
-            &PredefinedMenuItem::maximize(app, None)?,
-            &PredefinedMenuItem::fullscreen(app, None)?,
-            &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::close_window(app, None)?,
+            &item("bug", "Report a Bug…", None)?,
+            &sep()?,
+            &item("github", &format!("{} on GitHub", app.package_info().name), None)?,
+            &item("releases", "Release Notes", None)?,
         ],
     )?;
-    Menu::with_items(app, &[&app_menu, &edit, &window])
+    let m = Menu::with_items(app, &[&app_menu, &file, &edit, &view, &window, &help])?;
+    app.manage(MenuItems { plain, check });
+    Ok(m)
+}
+
+/// One item's state from the page: `on` = enabled, `check` = ticked, `text` = a new title.
+#[derive(Deserialize)]
+struct ItemState {
+    on: Option<bool>,
+    check: Option<bool>,
+    text: Option<String>,
+}
+
+/// The editor reports which actions make sense now (selection, dialogs, exports) and the ticks
+/// (networks panel, hints, theme); unknown ids are ignored.
+#[tauri::command]
+fn menu_state(items: tauri::State<MenuItems>, state: HashMap<String, ItemState>) -> Result<(), String> {
+    for (id, s) in state {
+        if let Some(i) = items.plain.get(&id) {
+            if let Some(on) = s.on {
+                i.set_enabled(on).map_err(err)?;
+            }
+            if let Some(t) = s.text {
+                i.set_text(t).map_err(err)?;
+            }
+        } else if let Some(i) = items.check.get(&id) {
+            if let Some(on) = s.on {
+                i.set_enabled(on).map_err(err)?;
+            }
+            if let Some(c) = s.check {
+                i.set_checked(c).map_err(err)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Replace Image… from the menu: the system file dialog, then the file's bytes (empty when
+/// cancelled). The page's own file input needs a click, which a menu event is not.
+#[tauri::command]
+async fn pick_image(app: tauri::AppHandle) -> Result<tauri::ipc::Response, String> {
+    let picked = app
+        .dialog()
+        .file()
+        .set_title("Replace image")
+        .add_filter("Images", &["png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "avif", "bmp", "tif", "tiff"])
+        .blocking_pick_file();
+    let Some(f) = picked else { return Ok(tauri::ipc::Response::new(Vec::new())) };
+    let p = f.into_path().map_err(err)?;
+    Ok(tauri::ipc::Response::new(std::fs::read(p).map_err(err)?))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -1019,13 +1156,16 @@ pub fn run() {
         .on_menu_event(|app, e| {
             let id = e.id().as_ref();
             // Undo / Redo go to the window in front (a Settings text field edits its own text);
-            // Settings… goes to the editor, which saves its state and opens the window
+            // Help links open here; every other editor action goes to the editor window
             if id == "undo" || id == "redo" {
                 let front = app.webview_windows().into_values().find(|w| w.is_focused().unwrap_or(false));
                 if let Some(w) = front.or_else(|| app.get_webview_window("main")) {
                     let _ = w.emit_to(w.label(), "menu", id);
                 }
-            } else if id == "settings" {
+            } else if menu_native(id) {
+                let url = if id == "releases" { format!("{REPO_URL}/releases") } else { REPO_URL.to_string() };
+                let _ = Command::new("open").arg(url).status();
+            } else {
                 if let Some(w) = app.get_webview_window("main") {
                     let _ = w.emit_to("main", "menu", id);
                 }
@@ -1053,6 +1193,8 @@ pub fn run() {
             open_settings,
             fit_window,
             close_window,
+            menu_state,
+            pick_image,
             selftest_target,
             selftest_log,
             selftest_done

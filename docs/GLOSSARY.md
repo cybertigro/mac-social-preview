@@ -1,11 +1,12 @@
 ---
 created: 2026-11-29
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 # Glossary
 
 | Term | User says | Meaning | Code / docs |
 |---|---|---|---|
+| app menu | меню, меню в менюбаре, менюбар, верхнее меню | the macOS menu bar of the app: every editor action as an item, enabled and ticked by the page | `menu()`, `menu_state` in `lib.rs`; `MENU_ACT`, `menuState`, `menuRun` in `app.js`; [app-menu](features/app-menu.md) |
 | frame | превью, картинка, фрейм | one output format on the canvas (e.g. Instagram · Post 1080×1080) | `app.js` `F`, `.frame` |
 | network | сеть, соцсеть, лейбл сети | a group of frames for one social network; its row label selects them all | `.rlbl`, `#nets` |
 | marquee | рамка, выделять рамкой | drag on empty canvas to select frames | `marqMove` in `app.js` |
